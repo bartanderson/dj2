@@ -169,8 +169,17 @@ class Race:
         return self.key
     
     def subraces(self) -> List['Race']:
-        """OG System doesn't have subraces, return empty list for compatibility"""
-        return []
+        """Return subraces derived from the subrace registry for this race."""
+        results = []
+        for sr in _subraces.values():
+            if sr["parent"].lower() == self.key.lower():
+                subrace = Race(sr["name"], {
+                    "name": sr["name"],
+                    "ability_bonus": {"fixed": sr["bonuses"]},
+                    "traits": [],
+                })
+                results.append(subrace)
+        return results
 
     def fixed_bonuses(self) -> Dict[str, int]:
         return dict(self.ability_bonus.get("fixed") or {})
@@ -344,13 +353,63 @@ def get_race_list() -> List[str]:
     """Return list of race names"""
     return [r.name for r in Race.all()]
 
+# ----------------------------------------------------------------------
+# Subrace Registry
+# Maps subrace key -> {"name": str, "parent": str, "bonuses": Dict[str, int]}
+# These are D&D-style subraces not present in OG System base data.
+# ----------------------------------------------------------------------
+_subraces: Dict[str, Dict[str, Any]] = {}
+
+def _register_subrace(key: str, name: str, parent: str, bonuses: Dict[str, int] = None):
+    _subraces[key] = {
+        "name": name,
+        "parent": parent,
+        "bonuses": bonuses or {},
+    }
+
+# Populate standard D&D-style subraces for base races in OG System
+_register_subrace("high_elf", "High Elf", "elf", {"INT": 1})
+_register_subrace("wood_elf", "Wood Elf", "elf", {"WIS": 1})
+_register_subrace("hill_dwarf", "Hill Dwarf", "dwarf", {"WIS": 1})
+_register_subrace("mountain_dwarf", "Mountain Dwarf", "dwarf", {"STR": 2})
+_register_subrace("lightfoot", "Lightfoot Halfling", "halfling", {"CHA": 1})
+_register_subrace("strongheart", "Strongheart Halfling", "halfling", {"CON": 1})
+_register_subrace("hub_goblin", "Hub Goblin", "goblin", {"CHA": 1})
+
+
 def get_subraces_for_race(race_name: str) -> List[str]:
-    """OG System doesn't have subraces, return empty list"""
-    return []
+    """Return list of subrace keys for a given base race name or key."""
+    race_key = race_name.lower()
+    return [
+        sr["name"]
+        for sr in _subraces.values()
+        if sr["parent"].lower() == race_key
+    ]
+
 
 def get_race_for_subrace(subrace_name: str) -> Optional[str]:
-    """No subraces in OG System"""
+    """Return the parent race name for a given subrace name or key."""
+    subrace_lower = subrace_name.lower()
+    for sr in _subraces.values():
+        if sr["name"].lower() == subrace_lower or sr["parent"].lower() == subrace_lower:
+            return sr["parent"]
     return None
+
+
+def get_subrace(subrace_name: str) -> Optional[Dict[str, Any]]:
+    """Return subrace data dict by name or key, or None."""
+    subrace_lower = subrace_name.lower()
+    for sr in _subraces.values():
+        if sr["name"].lower() == subrace_lower or sr["parent"].lower() == subrace_lower:
+            return dict(sr)
+    return None
+
+def validate_subrace(subrace_name: str, race_name: str) -> bool:
+    """Check that a subrace belongs to the given race."""
+    parent = get_race_for_subrace(subrace_name)
+    if parent is None:
+        return False
+    return parent.lower() == race_name.lower()
 
 def get_class_list() -> List[str]:
     """Return list of class names"""
@@ -478,7 +537,13 @@ def semantic_match_race(raw: str) -> Optional[str]:
     return semantic_match(raw, "races", get_race_list())
 
 def semantic_match_subrace(raw: str) -> Optional[str]:
-    return None  # No subraces
+    """Match a subrace name against the registry."""
+    raw_lower = raw.lower()
+    for sr in _subraces.values():
+        if sr["name"].lower() == raw_lower:
+            return sr["name"]
+    # If no exact match, return None (strict validation)
+    return None
 
 def semantic_match_class(raw: str) -> Optional[str]:
     return semantic_match(raw, "classes", get_class_list())
