@@ -1,4 +1,4 @@
- {
+{
    "name": "SellFSM",
    "states": [
      { "name": "awaiting", "initial": true, "prompt": "I'll give you {merchant_price} gp for your {item_name}. Say 'yes' to sell, or offer a price." },
@@ -13,10 +13,11 @@
        ]
      },
      "offer": {
+       "event_args": {"value": 0},
        "transitions": [
-
-         { "from": "awaiting", "to": "countering", "actions": ["store_offer"] },
-         { "from": "countering", "to": "countering", "actions": ["store_offer"] }
+         { "from": "awaiting", "to": "countering", "cond": "offer_too_high", "actions": ["store_offer"] },
+         { "from": "countering", "to": "countering", "cond": "offer_too_high", "actions": ["store_offer"] },
+         { "from": "awaiting", "to": "completed", "cond": "offer_acceptable", "actions": ["execute_sell"] }
        ]
      },
      "cancel": {
@@ -26,4 +27,4 @@
        ]
      }
    }
- }
+}

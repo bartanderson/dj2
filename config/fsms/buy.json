@@ -8,8 +8,8 @@
   "events": {
     "confirm": {
       "transitions": [
-        { "from": "awaiting", "to": "completed", "actions": ["execute_purchase"] },
-        { "from": "countering", "to": "completed", "actions": ["execute_purchase"] }
+        { "from": "awaiting", "to": "completed", "actions": ["execute_buy"] },
+        { "from": "countering", "to": "completed", "actions": ["execute_buy"] }
       ]
     },
     "offer": {

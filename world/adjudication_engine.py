@@ -51,7 +51,7 @@ class AdjudicationEngine:
             get_item_from_merchant=True,
             price_func=lambda item, merchant, rel, ctx: self.world._compute_price(item, merchant, rel, ctx),
             guard_registry={'price_too_low': builtins.price_lt, 'price_acceptable': builtins.price_ge},
-            action_registry={'store_offer': builtins.store_offer, 'execute_purchase': builtins.execute_buy},
+            action_registry={'store_offer': builtins.store_offer, 'execute_buy': builtins.execute_buy},
         )
         self.sell_config = TransactionConfig(
             name='sell',
@@ -66,7 +66,7 @@ class AdjudicationEngine:
             json_path='config/fsms/barter.json',
             get_item_from_merchant=False,
             price_func=lambda item, merchant, rel, ctx: self._compute_sell_price(item, merchant, rel),
-            guard_registry={'need_more_gold': builtins.need_more_gold, 'offer_acceptable': builtins.shortage_met},
+            guard_registry={'need_more_gold': builtins.need_more_gold, 'shortage_met': builtins.shortage_met, 'offer_acceptable': builtins.shortage_met},
             action_registry={'add_gold': builtins.add_gold, 'execute_barter': builtins.execute_barter},
             is_barter=True,
         )
@@ -216,6 +216,7 @@ class AdjudicationEngine:
         context = {
             'item_name': item.name,
             ('current_price' if config.name == 'buy' else 'merchant_price'): price,
+            'price': price,
             'character': char,
             'merchant': merchant,
             'item': item,
