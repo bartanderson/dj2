@@ -26,6 +26,7 @@ class StubEngine:
 def _build_fsm(engine, shortage=3, give_value=10, receive_value=13):
     guard_reg = {
         'need_more_gold': builtins.need_more_gold,
+        'shortage_met': builtins.shortage_met,
     }
     action_reg = {
         'add_gold': builtins.add_gold,
@@ -87,12 +88,12 @@ def test_offer_below_shortage_decrements_shortage():
     assert fsm.context['offered_extra'] == 2
 
 
-def test_offer_at_or_above_shortage_does_not_transition():
+def test_offer_at_shortage_completes_barter():
     engine = StubEngine()
     fsm = _build_fsm(engine, shortage=3)
-    _send_quiet(fsm, 'offer', value=3)
-    assert fsm.state == 'awaiting'
-    assert 'state.resource.changed' not in _types(engine)
+    fsm.send_event('offer', {'value': 3})
+    assert fsm.state == 'completed'
+    assert 'interaction.trade.completed' in _types(engine)
 
 
 def test_confirm_emits_trade_completed():
