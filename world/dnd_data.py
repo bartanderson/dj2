@@ -198,6 +198,12 @@ class Race:
                     f"{self.name} requires exactly {spec['count']} "
                     f"choice(s) from {spec['from']}"
                 )
+            # Reject duplicates: each slot must pick a different ability
+            if len(set(selected)) != len(selected):
+                raise ValueError(
+                    f"{self.name} choices must be unique; "
+                    f"duplicates not allowed"
+                )
             for ab in selected:
                 if ab not in spec["from"]:
                     raise ValueError(

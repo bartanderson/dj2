@@ -53,8 +53,8 @@ def test_character_construction_and_derived():
         save_proficiencies=["STR", "CON"],
     )
     assert char.modifier("STR") == 3
-    assert char.max_hp == 6 + 2*1 + 2*2   # = 12
-    assert char.defense == 10 + 1          # DEX 13 → +1
+    assert char.max_hp == 6 + 3*1 + 2*2   # = 13 (Warrior hp_per_level=3)
+    assert char.defense == 10 + 1 + 2       # DEX 13 → +1, shield from starting gear +2
     assert char.initiative_bonus == 1      # no init proficiency for Warrior
 
 
@@ -72,7 +72,7 @@ def test_roundtrip():
     assert restored.abilities == original.abilities
     assert restored.hp == original.hp
     assert restored.save_proficiencies == original.save_proficiencies
-    assert len(restored.inventory) == 1
+    assert len(restored.inventory) == 6  # 5 starting gear + 1 dagger
     # Derived stats re-derived identically
     assert restored.max_hp == original.max_hp
     assert restored.defense == original.defense

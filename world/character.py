@@ -31,6 +31,7 @@ class InventoryItem:
     equipped: bool = False
     slot: Optional[str] = None
     cost: int = 0
+    _is_starting: bool = False  # internal: excluded from serialization
 
 
 class Character:
@@ -218,6 +219,7 @@ class Character:
         for gear_name in getattr(self.classs, "starting_gear", []) or []:
             item = self.add_item(InventoryItem(
                 name=gear_name, description=f"Starting gear: {gear_name}",
+                _is_starting=True,
             ))
             lname = gear_name.lower()
             if lname in ("mail", "leather", "robes") or "armor" in lname:
@@ -359,7 +361,7 @@ class Character:
             "max_sp": self.max_sp,
             "defense": self.defense,
             "damage_reduction": self.damage_reduction,
-            "inventory": [_item(i) for i in self.inventory],
+            "inventory": [_item(i) for i in self.inventory if not getattr(i, "_is_starting", False)],
             "custom_items": [_item(i) for i in self.custom_items],
             "spells_known": list(self.spells_known),
             "age": self.age,
@@ -451,6 +453,9 @@ class Character:
                 elif item.slot == "armor":
                     char.armor = item
                     char._update_armor_stats(item.name.lower())
+
+        # Re-add starting gear (excluded from serialization)
+        char._add_starting_gear()
 
         char.party_id = data.get("party_id")
         char.position = data.get("position", (0, 0))
