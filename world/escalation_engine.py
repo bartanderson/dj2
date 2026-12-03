@@ -34,6 +34,7 @@ class EscalationEngine:
         self.rules = []
         self.action_registry = {}
         self.active_effects = []
+        self.stop_on_match = 0
 
     # ------------------------------------------------------------------
     # Rule Loading
@@ -64,6 +65,9 @@ class EscalationEngine:
     def process_event(self, event: Event) -> None:
         if event.depth >= MAX_DEPTH:
             logger.warning(f"Event depth {event.depth} exceeded limit, discarding: {event.type}")
+            return
+        if self.stop_on_match:
+            logger.info("Event processing suspended (stop_on_match is set)")
             return
 
         world_facade = self._get_world_facade()
@@ -148,6 +152,7 @@ class EscalationEngine:
 
     def remove_effect(self, effect_id: str) -> None:
         self.active_effects = [e for e in self.active_effects if e['id'] != effect_id]
+        self.stop_on_match = 1
 
     def get_active_effects(self) -> List[Dict]:
         self.prune_effects()
