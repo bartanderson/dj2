@@ -50,9 +50,32 @@ class NarrativeEngine:
                 self.on_arc_completed()
     
     def on_arc_completed(self):
-        """Handle story arc completion"""
-        # Trigger any completion events
-        pass
+        """Handle story arc completion.
+
+        Generates a narrative summary of the arc and records it as a global
+        event.  Clears the active arc so no further advances target a stale
+        object.
+        """
+        if not self.active_arc:
+            return
+
+        arc_name = self.active_arc.get("name", "Unnamed arc")
+        arc_desc = self.active_arc.get("description", "")
+
+        event = self.ai.generate_structured_data(
+            f"Create a narrative summary for the completed story arc "
+            f"'{arc_name}': {arc_desc}. Include a concluding description "
+            f"and any rewards or consequences.",
+            response_format={
+                "description": "string",
+                "rewards": ["string"],
+                "consequences": ["string"],
+            },
+        )
+        self.global_events.append(event)
+
+        # Clear the active arc to prevent further advances.
+        self.active_arc = None
     
     def start_quest(self, quest_id: str):
         """Start tracking a quest"""

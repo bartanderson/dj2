@@ -6,6 +6,7 @@ Object‑oriented access to OG System JSON data.
 Loads from og_system JSON files, provides same interface as dnd_data.py
 """
 
+import difflib
 import json
 import logging
 from pathlib import Path
@@ -368,6 +369,7 @@ _subraces: Dict[str, Dict[str, Any]] = {}
 
 def _register_subrace(key: str, name: str, parent: str, bonuses: Dict[str, int] = None):
     _subraces[key] = {
+        "key": key,
         "name": name,
         "parent": parent,
         "bonuses": bonuses or {},
@@ -522,15 +524,60 @@ def get_spell_description(spell_name: str) -> str:
     return "No description available."
 
 # ----------------------------------------------------------------------
-# Semantic matching (stub - can be enhanced later)
+# Semantic matching (fuzzy + exact)
 # ----------------------------------------------------------------------
 
+def _fuzzy_match(raw: str, candidate: str, threshold: float = 0.7) -> float:
+    """Return a similarity score between raw and candidate (0.0–1.0).
+
+    Uses a multi-signal approach:
+      1. SequenceMatcher ratio (character-level similarity)
+      2. Token/word overlap (handles typos where words are still recognizable)
+      3. Substring check (handles partial input)
+    """
+    raw_lower = raw.lower().strip()
+    cand_lower = candidate.lower().strip()
+
+    # 1. Exact match (score 1.0)
+    if raw_lower == cand_lower:
+        return 1.0
+
+    # 2. SequenceMatcher character-level ratio
+    seq_ratio = difflib.SequenceMatcher(None, raw_lower, cand_lower).ratio()
+
+    # 3. Token/word overlap — how many input words appear in the candidate
+    raw_words = set(raw_lower.split())
+    cand_words = set(cand_lower.split())
+    if raw_words and cand_words:
+        overlap = len(raw_words & cand_words) / len(raw_words)
+    else:
+        overlap = 0.0
+
+    # 4. Substring — candidate contains raw (or vice versa)
+    is_substring = raw_lower in cand_lower or cand_lower in raw_lower
+
+    # Weighted composite score
+    score = 0.45 * seq_ratio + 0.35 * overlap + 0.20 * (1.0 if is_substring else 0.0)
+    return round(score, 4)
+
+
 def semantic_match(raw: str, category: str, names: List[str], threshold: float = 0.7) -> Optional[str]:
-    """Simple exact match fallback"""
-    raw_lower = raw.lower()
+    """Match *raw* against *names* using exact + fuzzy matching.
+
+    Returns the best canonical name if the score >= *threshold*, else None.
+    """
+    raw_lower = raw.lower().strip()
+    best_name: Optional[str] = None
+    best_score: float = 0.0
+
     for name in names:
-        if name.lower() == raw_lower:
-            return name
+        score = _fuzzy_match(raw, name, threshold)
+        if score > best_score:
+            best_score = score
+            best_name = name
+
+    if best_score >= threshold and best_name is not None:
+        return best_name
     return None
 
 def semantic_match_spell(raw: str) -> Optional[str]:
@@ -543,12 +590,13 @@ def semantic_match_race(raw: str) -> Optional[str]:
     return semantic_match(raw, "races", get_race_list())
 
 def semantic_match_subrace(raw: str) -> Optional[str]:
-    """Match a subrace name against the registry."""
-    raw_lower = raw.lower()
+    """Match a subrace name or key against the registry."""
+    raw_lower = raw.lower().strip().replace(" ", "_").replace("-", "_")
     for sr in _subraces.values():
         if sr["name"].lower() == raw_lower:
             return sr["name"]
-    # If no exact match, return None (strict validation)
+        if sr["key"].lower() == raw_lower:
+            return sr["name"]
     return None
 
 def semantic_match_class(raw: str) -> Optional[str]:

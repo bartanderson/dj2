@@ -29,7 +29,7 @@ def _eval_condition(self, expr: str, event: Event, world: Dict) -> bool:
 
 def test_rule_loading_and_matching():
     reset_event_log()
-    engine = EscalationEngine(Mock())
+    engine = EscalationEngine(Mock(), Mock())
     rules = {'rules': [{'event_pattern': 'test.event', 'actions': [{'name': 'mock_action'}], 'priority': 5}]}
     with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
         yaml.dump(rules, f)
@@ -48,7 +48,8 @@ def test_rule_loading_and_matching():
 
 def test_depth_guard():
     reset_event_log()
-    engine = EscalationEngine(Mock())
+    log = get_event_log()
+    engine = EscalationEngine(log, Mock())
     rules = {'rules': [{'event_pattern': 'test.loop', 'actions': [{'name': 'reemit'}]}]}
     with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
         yaml.dump(rules, f)
@@ -60,10 +61,9 @@ def test_depth_guard():
         nonlocal reemit_count
         reemit_count += 1
         if event.depth < MAX_DEPTH:
-            EscalationEngine.emit_event(event, 'test.loop', {}, 'escalation_engine')
+            engine.emit_event(event, 'test.loop', {}, 'escalation_engine')
     engine.register_action('reemit', reemit)
 
-    log = get_event_log()
     log.on_any(engine.process_event)
     log.emit('test.loop', {}, 'test', depth=0)
     assert reemit_count == MAX_DEPTH
@@ -77,7 +77,7 @@ def test_condition_evaluation():
     world.campaign_state = Mock()
     world.campaign_state.get_faction_standing = Mock(return_value=0)
 
-    engine = EscalationEngine(world)
+    engine = EscalationEngine(Mock(), world)
     rules = {
         "rules": [
             {
