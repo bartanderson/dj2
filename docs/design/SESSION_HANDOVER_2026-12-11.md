@@ -23,6 +23,25 @@
 - Character creation redesign doc (`SIX_ABILITY_CHARACTER_CONSTRUCTION_REDESIGN.md`) is the authoritative source for the new model
 - Numerical design workbench exists at `tools/character_design/` but profiles are hypotheses, not approved
 
+## Formal Verification Tools (committed to Determined main, pushed)
+
+### Cherry-Picked from `feat/warpspec-escalation-engine-spec`
+- **`tools/formal_checks/test_escalation_properties.py`** — property tests for EscalationEngine invariants (priority ordering, stop_on_match, depth guards, unknown actions)
+- **`escalation_config_check.py`, `escalation_conflict_check.py`, `escalation_graph_check.py`** — specialized validation tools
+- **Improved `drift_guard.py`** — better operator body extraction for multiline TLA+ definitions
+- **39 TLA+ test specs + 38 config files** — test cases for the formal model checker
+
+### Status
+- Tests are **outdated**: expect old API signature `process_event(event_log, event_type, context)`
+- Current API: `process_event(event: Event)` — takes single Event object
+- Tests need updating to match current EscalationEngine API before they can run
+- Skipped: model config changes (Qwen4→Qwen3.6 revert) that conflicted with main
+
+### Value Assessment
+- **High value**: Property tests verify invariants described in TLA+ spec — useful for catching bugs in EscalationEngine
+- **Medium value**: Check scripts useful for active rule development
+- **Low value (skip)**: TLA+ test specs require external tooling (TLA+ Toolbox)
+
 ## What Determined Is Tracking (Core Mechanics)
 
 ### Critical Path Stubs
