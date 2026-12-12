@@ -64,6 +64,12 @@
 3. Add overlay system for damage and effects
 4. Create component-based location system
 
+## Session End State
+
+- **Determined repo**: `main` branch, clean, pushed
+- **dj2 repo**: `feat/visual-asset-system` branch, 5 commits, pushed to remote
+- **Context**: ~25-30k used, wrapping up before compaction
+
 ## How to Resume After Compaction
 
 1. Read this file first
@@ -72,6 +78,7 @@
 4. Run `determined_query` with `completion_contract` before implementing
 5. Check `docs/design/` for the relevant design documents
 6. The visual asset system branch is `feat/visual-asset-system` — it's pushed but not merged
+7. To continue visual asset work: `determined_git` action `switch`, repo = dj2 path, branch = `feat/visual-asset-system`
 
 ## File Locations
 - Visual asset design docs: `docs/design/12-15 *.md`
