@@ -74,9 +74,9 @@ ActRec == [rule: Rules,
 (* --- State variables --- *)
 
 (* rules: the loaded rule set.  Fixed once loaded, modeled as function Rule -> RuleType. *)
-vars <<rules, active, depth, processed, stop, events_pending>> \in
-  [Rules -> RuleType] \X Seq(ActRec) \X
-  Int \X SUBSET EventTypes \X BOOLEAN \X Seq(EventType)
+VARIABLES rules, active, depth, processed, stop, events_pending
+
+vars == <<rules, active, depth, processed, stop, events_pending>>
 
 ===============================================================================
 (* --- Init: initial state --- *)
