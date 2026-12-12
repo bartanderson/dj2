@@ -281,6 +281,40 @@ class AIDungeonMaster:
     # Remains (or moves to a tracker)
     def process_consequences(self):
         """Process pending consequences from past choices"""
-        # This would pull from unpaid_choices and create new story complications
-        # based on the three-layer approach (personal, local, ripple)
-        pass
+        # Process unpaid choices and create story complications
+        processed = []
+        for choice_data in self.unpaid_choices:
+            # Create complications based on the three-layer approach
+            complications = self._generate_complications(choice_data)
+            processed.append({
+                'choice': choice_data,
+                'complications': complications
+            })
+        
+        # Clear processed choices
+        self.unpaid_choices = []
+        return processed
+    
+    def _generate_complications(self, choice_data: Dict) -> List[Dict]:
+        """Generate story complications from a choice using three-layer approach"""
+        complications = []
+        
+        # Personal layer: immediate character impact
+        complications.append({
+            'layer': 'personal',
+            'description': f"Personal consequences from: {choice_data.get('description', 'unknown choice')}"
+        })
+        
+        # Local layer: immediate surroundings affected
+        complications.append({
+            'layer': 'local', 
+            'description': f"Local area changes due to: {choice_data.get('description', 'unknown choice')}"
+        })
+        
+        # Ripple layer: broader world impact
+        complications.append({
+            'layer': 'ripple',
+            'description': f"Wider consequences spreading from: {choice_data.get('description', 'unknown choice')}"
+        })
+        
+        return complications
