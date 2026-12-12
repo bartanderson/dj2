@@ -611,8 +611,7 @@ def semantic_match_proficiency(raw: str) -> Optional[str]:
 def semantic_match_ability_score(raw: str) -> Optional[str]:
     return semantic_match(raw, "attributes", get_ability_score_full_names())
 
-def semantic_match_fighting_style(raw: str, class_name: str = None) -> Optional[str]:
-    return None  # No fighting styles
+
 
 # ----------------------------------------------------------------------
 # Initialization check
