@@ -218,8 +218,8 @@ class WorldAI(BaseAI):
     
     def _register_world_tools(self):
         """Register world-specific tools"""
-        # Additional tools can be added here
-        pass
+        # Register all @tool decorated methods from this class
+        self.tool_registry.register_from_class(self)
     
     @tool(
         name="generate_location",
