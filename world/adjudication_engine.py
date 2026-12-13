@@ -13,6 +13,8 @@ from world.fsm import builtins
 from difflib import get_close_matches
 from world.encounter_generator import generate_encounter
 from world.character import InventoryItem
+from world.combat_system import get_combat_system
+from world.action_resolver import get_action_resolver
 
 DEBUG = True
 
@@ -32,7 +34,7 @@ class TransactionConfig:
 
 
 class AdjudicationEngine:
-    def __init__(self, world_controller):
+    def __init__(self, world_controller, test_mode: bool = False):
         self.world = world_controller
         self.event_log = get_event_log()
         self.conversations: Dict[str, Dict] = {}
@@ -44,6 +46,9 @@ class AdjudicationEngine:
         self.escalation.register_action("trigger_encounter", self._action_trigger_encounter)
         self._escalation_subscription = self.event_log.on_any(self.escalation.process_event)
         self.context_builder = ContextBuilder(world_controller, self.event_log, self.escalation)
+        self.test_mode = test_mode
+        self.combat_system = get_combat_system() if test_mode else None
+        self.action_resolver = get_action_resolver() if test_mode else None
         # Transaction configurations (buy, sell, barter)
         self.buy_config = TransactionConfig(
             name='buy',
@@ -235,6 +240,17 @@ class AdjudicationEngine:
     def process(self, frame: IntentFrame, session_id: Optional[str] = None) -> Dict[str, Any]:
         if DEBUG:
             print(f"[DEBUG] AdjudicationEngine.process: action={frame.action}, category={frame.category}, target={frame.target}, item={frame.item}, price={frame.price}")
+
+        # Test mode validation
+        if self.test_mode and session_id:
+            validation_result = self._validate_action_with_test_systems(frame, session_id)
+            if not validation_result.get('valid', True):
+                self.event_log.emit(
+                    "test.action.rejected",
+                    {"action": frame.action, "category": frame.category, "reason": validation_result.get('message')},
+                    source_system="adjudication"
+                )
+                return {"success": False, "message": validation_result.get('message', 'Action rejected by test validation')}
 
         # Active FSM handling (generic)
         if session_id and session_id in self.active_fsms:
@@ -633,3 +649,101 @@ class AdjudicationEngine:
             actor_id=char.id
         )
         return self.start_encounter(session_id, encounter_data)
+
+    # ------------------------------------------------------------------
+    # Test validation methods
+    # ------------------------------------------------------------------
+    def _validate_action_with_test_systems(self, frame: IntentFrame, session_id: str) -> Dict[str, Any]:
+        """
+        Validate an action using CombatSystem and ActionResolver in test mode.
+        
+        Returns:
+            Dict with 'valid' (bool) and optional 'message' (str)
+        """
+        if not self.test_mode:
+            return {'valid': True}
+        
+        try:
+            # Check if this is a combat-related action
+            if frame.category == "exploration" and frame.action in ("attack", "fight", "combat"):
+                # Validate combat action using CombatSystem
+                validation = self._validate_combat_action(frame, session_id)
+                if not validation.get('valid'):
+                    return validation
+                
+            # Check if this requires a skill check
+            if frame.category in ("exploration", "social") and frame.action in ("perceive", "persuade", "deceive", "negotiate"):
+                # Validate skill check using ActionResolver
+                validation = self._validate_skill_check(frame, session_id)
+                if not validation.get('valid'):
+                    return validation
+            
+            return {'valid': True}
+            
+        except Exception as e:
+            # If validation fails with error, log it but don't block the action
+            self.event_log.emit(
+                "test.validation.error",
+                {"error": str(e), "action": frame.action, "category": frame.category},
+                source_system="adjudication"
+            )
+            return {'valid': True}  # Fail open - don't block gameplay on test errors
+    
+    def _validate_combat_action(self, frame: IntentFrame, session_id: str) -> Dict[str, Any]:
+        """Validate a combat action using CombatSystem"""
+        if not self.combat_system:
+            return {'valid': True}
+        
+        # Check if there's an active combat for this session
+        if session_id not in self.combat_system.active_combats:
+            # No active combat - this might be starting one, which is valid
+            return {'valid': True}
+        
+        # Combat is active - validate the action is legal in combat context
+        combat = self.combat_system.active_combats[session_id]
+        
+        # Basic validation: ensure player is alive
+        if not combat.player.is_alive():
+            return {
+                'valid': False,
+                'message': "Cannot act while defeated"
+            }
+        
+        # Emit validation event
+        self.event_log.emit(
+            "test.combat.validated",
+            {
+                "session_id": session_id,
+                "action": frame.action,
+                "player_hp": combat.player.hp,
+                "enemy_hp": combat.enemy.hp
+            },
+            source_system="adjudication"
+        )
+        
+        return {'valid': True}
+    
+    def _validate_skill_check(self, frame: IntentFrame, session_id: str) -> Dict[str, Any]:
+        """Validate a skill check action using ActionResolver"""
+        if not self.action_resolver:
+            return {'valid': True}
+        
+        # Get the active character
+        char = self.world._get_active_character(session_id)
+        if not char:
+            return {'valid': True}  # Can't validate without character, fail open
+        
+        # Emit validation event (we don't actually resolve the check here,
+        # just validate that it can be attempted)
+        self.event_log.emit(
+            "test.skill_check.validated",
+            {
+                "session_id": session_id,
+                "action": frame.action,
+                "character_id": char.id,
+                "character_level": char.level
+            },
+            source_system="adjudication"
+        )
+        
+        return {'valid': True}
