@@ -7,6 +7,8 @@ from typing import Dict, Any, Optional, List
 import random
 from dataclasses import dataclass, field
 from world import dnd_data
+from world.combat_system import get_combat_system
+from world.action_resolver import get_action_resolver
 
 # FIX: Added fields for dice rolling
 @dataclass
@@ -23,9 +25,12 @@ class ValidatedAction:
 class AuthoritySystem:
     """Validates game actions before they're executed"""
 
-    def __init__(self, tool_registry):
+    def __init__(self, tool_registry, use_test_systems: bool = False):
         self.tool_registry = tool_registry
         self.validation_rules = self._load_validation_rules()
+        self.use_test_systems = use_test_systems
+        self.combat_system = get_combat_system() if use_test_systems else None
+        self.action_resolver = get_action_resolver() if use_test_systems else None
         # FIX: Map action types to tool names (could be generated from registry)
         self.intent_to_tool = {
             "character_creation": "create_character",
@@ -210,6 +215,8 @@ class AuthoritySystem:
     def validate_and_prepare_action(self, intent: Dict[str, Any], context: Dict[str, Any]) -> ValidatedAction:
         """
         Validate action and prepare data for execution, including tool mapping and roll indication.
+        
+        If use_test_systems is enabled, uses CombatSystem and ActionResolver for validation.
         """
         # First get basic validation
         validated = self.validate_action(intent, context)
@@ -230,8 +237,40 @@ class AuthoritySystem:
         if self._requires_roll(action_type, intent, context):
             validated.needs_roll = True
             validated.roll_spec = self._get_roll_spec(action_type, intent, context)
+            
+            # If test systems are enabled, use ActionResolver for roll specification
+            if self.use_test_systems and self.action_resolver:
+                roll_spec = self._get_roll_spec_with_resolver(action_type, intent, context)
+                if roll_spec:
+                    validated.roll_spec = roll_spec
 
         return validated
+    
+    def _get_roll_spec_with_resolver(self, action_type: str, intent: Dict, context: Dict) -> Optional[str]:
+        """
+        Get roll specification using ActionResolver when test systems are enabled.
+        
+        Returns:
+            Roll spec string (e.g., "d20+5") or None if not applicable
+        """
+        if not self.action_resolver:
+            return None
+        
+        try:
+            # Get character from context
+            character_id = context.get("character_id")
+            if not character_id:
+                return None
+            
+            # For now, just return a standard roll spec
+            # In the future, this could use ActionResolver to determine
+            # the appropriate skill, ability, and DC
+            modifier = context.get("ability_modifier", 0)
+            return f"d20+{modifier}"
+            
+        except Exception:
+            # Fail open - return None if validation fails
+            return None
 
     def _build_tool_params(self, intent: Dict, context: Dict, tool_name: str) -> Dict:
         """Construct parameters for the tool from intent and context."""
