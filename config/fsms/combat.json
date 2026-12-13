@@ -1,0 +1,96 @@
+{
+  "name": "CombatFSM",
+  "states": [
+    { "name": "initiating", "initial": true, "prompt": "Combat begins!" },
+    { "name": "player_turn", "prompt": "Your turn." },
+    { "name": "enemy_turn", "prompt": "Enemy attacks!" },
+    { "name": "resolving", "prompt": "Resolving action..." },
+    { "name": "completed", "final": true, "prompt": "Combat ended." }
+  ],
+  "events": {
+    "next": {
+      "transitions": [
+        { "from": "initiating", "to": "player_turn", "actions": ["start_combat"] }
+      ]
+    },
+    "attack": {
+      "transitions": [
+        { "from": "player_turn", "to": "resolving", "actions": ["resolve_attack", "check_victory"] },
+        { "from": "enemy_turn", "to": "resolving", "actions": ["resolve_enemy_attack", "check_victory"] }
+      ]
+    },
+    "victory": {
+      "transitions": [
+        { "from": ["player_turn", "enemy_turn", "resolving"], "to": "completed", "actions": ["emit_victory"] }
+      ]
+    },
+    "defeat": {
+      "transitions": [
+        { "from": ["player_turn", "enemy_turn", "resolving"], "to": "completed", "actions": ["emit_defeat"] }
+      ]
+    },
+    "flee": {
+      "transitions": [
+        { "from": "player_turn", "to": "completed", "cond": "flee_success", "actions": ["emit_flee"] }
+      ]
+    },
+    "defend": {
+      "transitions": [
+        { "from": "player_turn", "to": "resolving", "actions": ["apply_defend", "proceed_to_enemy_turn"] }
+      ]
+    },
+    "use_item": {
+      "transitions": [
+        { "from": "player_turn", "to": "resolving", "actions": ["use_healing_item", "check_victory"] }
+      ]
+    }
+  },
+  "guards": {
+    "flee_success": {
+      "parameters": {},
+      "description": "DC check: d20 + Athletics vs DC 10 + enemy Dex mod"
+    }
+  },
+  "actions": {
+    "start_combat": {
+      "parameters": {},
+      "description": "Roll initiative, emit combat.initiation.triggered"
+    },
+    "resolve_attack": {
+      "parameters": {},
+      "description": "Player attacks enemy: d20 + STR mod vs enemy defense, emit combat.attack.resolved"
+    },
+    "resolve_enemy_attack": {
+      "parameters": {},
+      "description": "Enemy attacks player: d20 + enemy attack bonus vs player defense"
+    },
+    "check_victory": {
+      "parameters": {},
+      "description": "Check if enemy HP <= 0, emit victory/defeat"
+    },
+    "emit_victory": {
+      "parameters": {},
+      "description": "Emit combat.ended with outcome=victory"
+    },
+    "emit_defeat": {
+      "parameters": {},
+      "description": "Emit combat.ended with outcome=defeat"
+    },
+    "emit_flee": {
+      "parameters": {},
+      "description": "Emit combat.ended with outcome=fled"
+    },
+    "apply_defend": {
+      "parameters": {},
+      "description": "Add +2 defense for enemy turn"
+    },
+    "proceed_to_enemy_turn": {
+      "parameters": {},
+      "description": "Trigger enemy turn after defend"
+    },
+    "use_healing_item": {
+      "parameters": {},
+      "description": "Apply healing potion, consume from inventory"
+    }
+  }
+}
