@@ -223,9 +223,10 @@ class SimulationHarness:
         monsters: List[Dict[str, Any]]
     ) -> SimulationResult:
         """
-        Simple combat simulation for testing
+        Simple combat simulation for testing with degrees of success
         
         This simulates combat rounds where each side attacks based on their stats
+        and tracks degrees of success/failure for narrative consequences
         """
         # Calculate party stats
         party_hp = sum(char.get("hp", 10) for char in party)
@@ -266,6 +267,7 @@ class SimulationHarness:
         if party_hp <= 0:
             return SimulationResult.FAILURE
         else:
+            # Stalemate or drawn out fight - partial success
             return SimulationResult.PARTIAL
     
     def _parse_damage(self, damage_string: str) -> int:
@@ -305,7 +307,7 @@ class SimulationHarness:
         num_runs: int = 100
     ) -> SimulationMetrics:
         """
-        Simulate a skill check multiple times
+        Simulate a skill check multiple times with degrees of success
         
         Args:
             ability_score: Character's ability score (e.g., 16 for STR)
@@ -314,7 +316,7 @@ class SimulationHarness:
             num_runs: Number of times to simulate
         
         Returns:
-            SimulationMetrics with success rate
+            SimulationMetrics with success rate and degrees
         """
         metrics = SimulationMetrics()
         
@@ -325,14 +327,27 @@ class SimulationHarness:
             # Roll d20 + ability modifier + proficiency bonus
             roll_result = self.dice_roller.roll("d20")
             total = roll_result["total"] + ability_modifier + proficiency_bonus
+            margin = total - target_number
             
             metrics.add_roll(roll_result["total"])
             
-            # Check if successful
-            if total >= target_number:
+            # Determine degree of success based on margin
+            if margin >= 5:
+                # Critical success - special effect, boon, or narrative control
                 metrics.add_result(SimulationResult.SUCCESS)
+                metrics.custom_metrics["critical_successes"] = metrics.custom_metrics.get("critical_successes", 0) + 1
+            elif margin >= 0:
+                # Success - normal success
+                metrics.add_result(SimulationResult.SUCCESS)
+                metrics.custom_metrics["successes"] = metrics.custom_metrics.get("successes", 0) + 1
+            elif margin >= -4:
+                # Failure - normal failure, but something might still happen
+                metrics.add_result(SimulationResult.PARTIAL)
+                metrics.custom_metrics["failures"] = metrics.custom_metrics.get("failures", 0) + 1
             else:
+                # Critical failure (fail by 5+) - complication, extra bad
                 metrics.add_result(SimulationResult.FAILURE)
+                metrics.custom_metrics["critical_failures"] = metrics.custom_metrics.get("critical_failures", 0) + 1
         
         # Add custom metrics
         metrics.custom_metrics["ability_score"] = ability_score
