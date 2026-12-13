@@ -347,9 +347,77 @@ def create_test_party() -> List[Character]:
     ]
 
 
+def create_caster_heavy_party() -> List[Character]:
+    """Create a caster-heavy party for testing different compositions"""
+    return [
+        Character(
+            name="Mage1",
+            race="High Elf",
+            classs="Wizard",
+            level=3,
+            abilities={"STR": 8, "DEX": 14, "CON": 12, "INT": 17, "WIS": 15, "CHA": 13},
+            skill_proficiencies=["Arcana", "History", "Investigation"],
+            save_proficiencies=["INT", "WIS"]
+        ),
+        Character(
+            name="Mage2",
+            race="Half-Elf",
+            classs="Wizard",
+            level=3,
+            abilities={"STR": 9, "DEX": 13, "CON": 11, "INT": 16, "WIS": 14, "CHA": 12},
+            skill_proficiencies=["Arcana", "Religion", "History"],
+            save_proficiencies=["INT", "WIS"]
+        ),
+        Character(
+            name="Cleric",
+            race="Human",
+            classs="Cleric",
+            level=3,
+            abilities={"STR": 12, "DEX": 10, "CON": 14, "INT": 13, "WIS": 16, "CHA": 15},
+            skill_proficiencies=["Religion", "Medicine", "History"],
+            save_proficiencies=["WIS", "CHA"]
+        ),
+    ]
+
+
+def create_melee_heavy_party() -> List[Character]:
+    """Create a melee-heavy party for testing different compositions"""
+    return [
+        Character(
+            name="Warrior1",
+            race="Human",
+            classs="Fighter",
+            level=3,
+            abilities={"STR": 17, "DEX": 13, "CON": 16, "INT": 9, "WIS": 10, "CHA": 11},
+            skill_proficiencies=["Athletics", "Intimidation", "Persuasion"],
+            save_proficiencies=["STR", "CON"]
+        ),
+        Character(
+            name="Warrior2",
+            race="Dwarf",
+            classs="Fighter",
+            level=3,
+            abilities={"STR": 16, "DEX": 11, "CON": 17, "INT": 10, "WIS": 11, "CHA": 9},
+            skill_proficiencies=["Athletics", "Intimidation"],
+            save_proficiencies=["STR", "CON"]
+        ),
+        Character(
+            name="Rogue",
+            race="Halfling",
+            classs="Rogue",
+            level=3,
+            abilities={"STR": 10, "DEX": 18, "CON": 13, "INT": 14, "WIS": 12, "CHA": 15},
+            skill_proficiencies=["Stealth", "Deception", "Sleight of Hand"],
+            save_proficiencies=["DEX", "INT"]
+        ),
+    ]
+
+
 def get_combat_scenarios() -> List[Dict[str, Any]]:
     """Get combat encounter scenarios"""
     party = create_test_party()
+    caster_party = create_caster_heavy_party()
+    melee_party = create_melee_heavy_party()
     
     return [
         {
@@ -365,6 +433,38 @@ def get_combat_scenarios() -> List[Dict[str, Any]]:
             "type": "combat",
             "party": party,
             "monsters": ["wolf"],
+            "decisions": ["attack"] * 20,
+            "expected_outcome": "victory"
+        },
+        {
+            "name": "orc_warrior_fight",
+            "type": "combat",
+            "party": party,
+            "monsters": ["orc_warrior"],
+            "decisions": ["attack", "defend", "attack", "flee", "attack"] * 4,
+            "expected_outcome": "victory"
+        },
+        {
+            "name": "boss_encounter",
+            "type": "combat",
+            "party": party,
+            "monsters": ["goblin_boss"],
+            "decisions": ["attack"] * 25,
+            "expected_outcome": "victory"
+        },
+        {
+            "name": "caster_heavy_combat",
+            "type": "combat",
+            "party": caster_party,
+            "monsters": ["dire_wolf"],
+            "decisions": ["attack"] * 20,
+            "expected_outcome": "victory"
+        },
+        {
+            "name": "melee_heavy_combat",
+            "type": "combat",
+            "party": melee_party,
+            "monsters": ["zombie"],
             "decisions": ["attack"] * 20,
             "expected_outcome": "victory"
         },
@@ -393,6 +493,26 @@ def get_skill_challenge_scenarios() -> List[Dict[str, Any]]:
             "checks": [
                 {"character": "Elara", "skill": "Persuasion", "dc": 13},
                 {"character": "Shadow", "skill": "Insight", "dc": 12},
+            ]
+        },
+        {
+            "name": "social_interactions",
+            "type": "skill_challenge",
+            "party": party,
+            "checks": [
+                {"character": "Shadow", "skill": "Deception", "dc": 14},
+                {"character": "Thorin", "skill": "Intimidation", "dc": 13},
+                {"character": "Elara", "skill": "Persuasion", "dc": 12},
+            ]
+        },
+        {
+            "name": "exploration_challenges",
+            "type": "skill_challenge",
+            "party": party,
+            "checks": [
+                {"character": "Elara", "skill": "Nature", "dc": 12},
+                {"character": "Thorin", "skill": "Survival", "dc": 13},
+                {"character": "Shadow", "skill": "Stealth", "dc": 14},
             ]
         },
     ]
