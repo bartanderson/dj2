@@ -81,6 +81,10 @@ class GameIntegrationTester:
         self.setup_event_tracking()
         errors = []
         
+        # Seed random number generator for deterministic test results
+        import random
+        random.seed(42)  # Fixed seed for reproducible combat outcomes
+        
         try:
             # Create party characters
             party = scenario.get('party', [])
@@ -126,11 +130,17 @@ class GameIntegrationTester:
             
             print(f"Combat started! Initiative: Player {combat_result['player_initiative']} vs Enemy {combat_result['enemy_initiative']}")
             
-            # Execute combat rounds
+            # Execute combat rounds with back-and-forth fighting
             decisions = scenario.get('decisions', ['attack'] * 10)
             round_num = 1
             
             for decision in decisions:
+                # Check if combat already ended
+                victory_check = self.combat_system.check_victory(f"test_{scenario['name']}")
+                if victory_check.get('ended'):
+                    print(f"\nCombat ended: {victory_check['outcome']}")
+                    break
+                
                 if decision == 'attack':
                     print(f"\nRound {round_num}: Player attacks...")
                     attack_result = self.combat_system.resolve_player_attack(f"test_{scenario['name']}")
@@ -140,16 +150,50 @@ class GameIntegrationTester:
                     else:
                         print(f"  Miss! (Roll: {attack_result['d20_roll']} + {attack_result['attack_bonus']} vs {attack_result['target_defense']})")
                     
-                    # Check if combat ended
+                    # Check if combat ended after player attack
                     victory_check = self.combat_system.check_victory(f"test_{scenario['name']}")
                     if victory_check.get('ended'):
                         print(f"\nCombat ended: {victory_check['outcome']}")
                         break
+                    
+                    # Enemy attacks back
+                    print(f"Round {round_num}: Enemy attacks...")
+                    enemy_attack = self.combat_system.resolve_enemy_attack(f"test_{scenario['name']}")
+                    
+                    if enemy_attack.get('hit'):
+                        print(f"  Hit! Damage: {enemy_attack['damage']}, Player HP: {enemy_attack['target_hp']}")
+                    else:
+                        print(f"  Miss! (Roll: {enemy_attack['d20_roll']} + {enemy_attack['attack_bonus']} vs {enemy_attack['target_defense']})")
+                    
+                    # Check if combat ended after enemy attack
+                    victory_check = self.combat_system.check_victory(f"test_{scenario['name']}")
+                    if victory_check.get('ended'):
+                        print(f"\nCombat ended: {victory_check['outcome']}")
+                        break
+                    
+                    # Increment round for next iteration
+                    self.combat_system.increment_round(f"test_{scenario['name']}")
                 
                 elif decision == 'defend':
                     print(f"\nRound {round_num}: Player defends...")
                     defend_result = self.combat_system.apply_defend(f"test_{scenario['name']}")
                     print(f"  {defend_result.get('message')}")
+                    
+                    # Enemy attacks while player is defending
+                    print(f"Round {round_num}: Enemy attacks...")
+                    enemy_attack = self.combat_system.resolve_enemy_attack(f"test_{scenario['name']}")
+                    
+                    if enemy_attack.get('hit'):
+                        print(f"  Hit! Damage: {enemy_attack['damage']}, Player HP: {enemy_attack['target_hp']}")
+                    else:
+                        print(f"  Miss! (Roll: {enemy_attack['d20_roll']} + {enemy_attack['attack_bonus']} vs {enemy_attack['target_defense']})")
+                    
+                    victory_check = self.combat_system.check_victory(f"test_{scenario['name']}")
+                    if victory_check.get('ended'):
+                        print(f"\nCombat ended: {victory_check['outcome']}")
+                        break
+                    
+                    self.combat_system.increment_round(f"test_{scenario['name']}")
                 
                 elif decision == 'flee':
                     print(f"\nRound {round_num}: Player attempts to flee...")
@@ -161,9 +205,30 @@ class GameIntegrationTester:
                     print(f"  {flee_result.get('message')}")
                     
                     if flee_result.get('success'):
+                        print(f"\nCombat ended: fled")
                         break
                 
                 round_num += 1
+            
+            # Determine actual outcome
+            combat = self.combat_system.active_combats.get(f"test_{scenario['name']}")
+            if combat is None:
+                # Combat ended (victory or defeat) - check emitted events
+                combat_ended_events = [e for e in self.collected_events if e['event_type'] == 'combat.ended']
+                if combat_ended_events:
+                    actual_outcome = combat_ended_events[0]['data'].get('outcome', 'unknown')
+                else:
+                    actual_outcome = 'unknown'
+            else:
+                # Combat still active after all decisions exhausted
+                if not combat.player.is_alive():
+                    actual_outcome = 'defeat'
+                elif not combat.enemy.is_alive():
+                    actual_outcome = 'victory'
+                else:
+                    actual_outcome = 'ongoing'
+            
+            expected_outcome = scenario.get('expected_outcome', 'victory')
             
             # Verify events were emitted
             expected_events = ['combat.initiation.triggered', 'combat.ended']
@@ -173,8 +238,16 @@ class GameIntegrationTester:
                 if expected not in emitted_event_types:
                     errors.append(f"Expected event not emitted: {expected}")
             
+            # Validate outcome matches expectation (can be string or list of acceptable outcomes)
+            if isinstance(expected_outcome, list):
+                if actual_outcome not in expected_outcome:
+                    errors.append(f"Expected outcome in {expected_outcome} but got '{actual_outcome}'")
+            else:
+                if actual_outcome != expected_outcome:
+                    errors.append(f"Expected outcome '{expected_outcome}' but got '{actual_outcome}'")
+            
             success = len(errors) == 0
-            message = "Combat scenario completed successfully" if success else f"Combat scenario failed with {len(errors)} errors"
+            message = f"Combat completed: {actual_outcome}" if success else f"Combat scenario failed: {'; '.join(errors)}"
             
             return TestResult(scenario['name'], success, message, self.collected_events, errors)
             
@@ -347,9 +420,77 @@ def create_test_party() -> List[Character]:
     ]
 
 
+def create_caster_heavy_party() -> List[Character]:
+    """Create a caster-heavy party for testing different compositions"""
+    return [
+        Character(
+            name="Mage1",
+            race="High Elf",
+            classs="Wizard",
+            level=3,
+            abilities={"STR": 8, "DEX": 14, "CON": 12, "INT": 17, "WIS": 15, "CHA": 13},
+            skill_proficiencies=["Arcana", "History", "Investigation"],
+            save_proficiencies=["INT", "WIS"]
+        ),
+        Character(
+            name="Mage2",
+            race="Half-Elf",
+            classs="Wizard",
+            level=3,
+            abilities={"STR": 9, "DEX": 13, "CON": 11, "INT": 16, "WIS": 14, "CHA": 12},
+            skill_proficiencies=["Arcana", "Religion", "History"],
+            save_proficiencies=["INT", "WIS"]
+        ),
+        Character(
+            name="Cleric",
+            race="Human",
+            classs="Cleric",
+            level=3,
+            abilities={"STR": 12, "DEX": 10, "CON": 14, "INT": 13, "WIS": 16, "CHA": 15},
+            skill_proficiencies=["Religion", "Medicine", "History"],
+            save_proficiencies=["WIS", "CHA"]
+        ),
+    ]
+
+
+def create_melee_heavy_party() -> List[Character]:
+    """Create a melee-heavy party for testing different compositions"""
+    return [
+        Character(
+            name="Warrior1",
+            race="Human",
+            classs="Fighter",
+            level=3,
+            abilities={"STR": 17, "DEX": 13, "CON": 16, "INT": 9, "WIS": 10, "CHA": 11},
+            skill_proficiencies=["Athletics", "Intimidation", "Persuasion"],
+            save_proficiencies=["STR", "CON"]
+        ),
+        Character(
+            name="Warrior2",
+            race="Dwarf",
+            classs="Fighter",
+            level=3,
+            abilities={"STR": 16, "DEX": 11, "CON": 17, "INT": 10, "WIS": 11, "CHA": 9},
+            skill_proficiencies=["Athletics", "Intimidation"],
+            save_proficiencies=["STR", "CON"]
+        ),
+        Character(
+            name="Rogue",
+            race="Halfling",
+            classs="Rogue",
+            level=3,
+            abilities={"STR": 10, "DEX": 18, "CON": 13, "INT": 14, "WIS": 12, "CHA": 15},
+            skill_proficiencies=["Stealth", "Deception", "Sleight of Hand"],
+            save_proficiencies=["DEX", "INT"]
+        ),
+    ]
+
+
 def get_combat_scenarios() -> List[Dict[str, Any]]:
     """Get combat encounter scenarios"""
     party = create_test_party()
+    caster_party = create_caster_heavy_party()
+    melee_party = create_melee_heavy_party()
     
     return [
         {
@@ -365,6 +506,38 @@ def get_combat_scenarios() -> List[Dict[str, Any]]:
             "type": "combat",
             "party": party,
             "monsters": ["wolf"],
+            "decisions": ["attack"] * 20,
+            "expected_outcome": "victory"
+        },
+        {
+            "name": "orc_warrior_fight",
+            "type": "combat",
+            "party": party,
+            "monsters": ["orc_warrior"],
+            "decisions": ["attack", "defend", "attack", "flee", "attack"] * 4,
+            "expected_outcome": "fled"
+        },
+        {
+            "name": "boss_encounter",
+            "type": "combat",
+            "party": party,
+            "monsters": ["goblin_boss"],
+            "decisions": ["attack"] * 25,
+            "expected_outcome": "defeat"
+        },
+        {
+            "name": "caster_heavy_combat",
+            "type": "combat",
+            "party": caster_party,
+            "monsters": ["dire_wolf"],
+            "decisions": ["attack"] * 20,
+            "expected_outcome": "defeat"
+        },
+        {
+            "name": "melee_heavy_combat",
+            "type": "combat",
+            "party": melee_party,
+            "monsters": ["zombie"],
             "decisions": ["attack"] * 20,
             "expected_outcome": "victory"
         },
@@ -393,6 +566,26 @@ def get_skill_challenge_scenarios() -> List[Dict[str, Any]]:
             "checks": [
                 {"character": "Elara", "skill": "Persuasion", "dc": 13},
                 {"character": "Shadow", "skill": "Insight", "dc": 12},
+            ]
+        },
+        {
+            "name": "social_interactions",
+            "type": "skill_challenge",
+            "party": party,
+            "checks": [
+                {"character": "Shadow", "skill": "Deception", "dc": 14},
+                {"character": "Thorin", "skill": "Intimidation", "dc": 13},
+                {"character": "Elara", "skill": "Persuasion", "dc": 12},
+            ]
+        },
+        {
+            "name": "exploration_challenges",
+            "type": "skill_challenge",
+            "party": party,
+            "checks": [
+                {"character": "Elara", "skill": "Nature", "dc": 12},
+                {"character": "Thorin", "skill": "Survival", "dc": 13},
+                {"character": "Shadow", "skill": "Stealth", "dc": 14},
             ]
         },
     ]
@@ -425,6 +618,20 @@ def get_mixed_encounter_scenarios() -> List[Dict[str, Any]]:
                 }
             ]
         },
+    ]
+
+
+def get_economy_scenarios() -> List[Dict[str, Any]]:
+    """Get economy/transaction scenarios using real engine"""
+    party = create_test_party()
+    
+    return [
+        # Note: Economy scenarios would require:
+        # - Real merchant with inventory
+        # - Real character with currency and items
+        # - Real AdjudicationEngine with proper world controller
+        # For now, economy is tested via FSM unit tests
+        # Future: Add full economy integration scenarios here
     ]
 
 
