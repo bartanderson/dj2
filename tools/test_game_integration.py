@@ -613,6 +613,20 @@ def get_mixed_encounter_scenarios() -> List[Dict[str, Any]]:
     ]
 
 
+def get_economy_scenarios() -> List[Dict[str, Any]]:
+    """Get economy/transaction scenarios using real engine"""
+    party = create_test_party()
+    
+    return [
+        # Note: Economy scenarios would require:
+        # - Real merchant with inventory
+        # - Real character with currency and items
+        # - Real AdjudicationEngine with proper world controller
+        # For now, economy is tested via FSM unit tests
+        # Future: Add full economy integration scenarios here
+    ]
+
+
 def main():
     """Main entry point"""
     parser = argparse.ArgumentParser(
