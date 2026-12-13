@@ -126,11 +126,17 @@ class GameIntegrationTester:
             
             print(f"Combat started! Initiative: Player {combat_result['player_initiative']} vs Enemy {combat_result['enemy_initiative']}")
             
-            # Execute combat rounds
+            # Execute combat rounds with back-and-forth fighting
             decisions = scenario.get('decisions', ['attack'] * 10)
             round_num = 1
             
             for decision in decisions:
+                # Check if combat already ended
+                victory_check = self.combat_system.check_victory(f"test_{scenario['name']}")
+                if victory_check.get('ended'):
+                    print(f"\nCombat ended: {victory_check['outcome']}")
+                    break
+                
                 if decision == 'attack':
                     print(f"\nRound {round_num}: Player attacks...")
                     attack_result = self.combat_system.resolve_player_attack(f"test_{scenario['name']}")
@@ -140,16 +146,50 @@ class GameIntegrationTester:
                     else:
                         print(f"  Miss! (Roll: {attack_result['d20_roll']} + {attack_result['attack_bonus']} vs {attack_result['target_defense']})")
                     
-                    # Check if combat ended
+                    # Check if combat ended after player attack
                     victory_check = self.combat_system.check_victory(f"test_{scenario['name']}")
                     if victory_check.get('ended'):
                         print(f"\nCombat ended: {victory_check['outcome']}")
                         break
+                    
+                    # Enemy attacks back
+                    print(f"Round {round_num}: Enemy attacks...")
+                    enemy_attack = self.combat_system.resolve_enemy_attack(f"test_{scenario['name']}")
+                    
+                    if enemy_attack.get('hit'):
+                        print(f"  Hit! Damage: {enemy_attack['damage']}, Player HP: {enemy_attack['target_hp']}")
+                    else:
+                        print(f"  Miss! (Roll: {enemy_attack['d20_roll']} + {enemy_attack['attack_bonus']} vs {enemy_attack['target_defense']})")
+                    
+                    # Check if combat ended after enemy attack
+                    victory_check = self.combat_system.check_victory(f"test_{scenario['name']}")
+                    if victory_check.get('ended'):
+                        print(f"\nCombat ended: {victory_check['outcome']}")
+                        break
+                    
+                    # Increment round for next iteration
+                    self.combat_system.increment_round(f"test_{scenario['name']}")
                 
                 elif decision == 'defend':
                     print(f"\nRound {round_num}: Player defends...")
                     defend_result = self.combat_system.apply_defend(f"test_{scenario['name']}")
                     print(f"  {defend_result.get('message')}")
+                    
+                    # Enemy attacks while player is defending
+                    print(f"Round {round_num}: Enemy attacks...")
+                    enemy_attack = self.combat_system.resolve_enemy_attack(f"test_{scenario['name']}")
+                    
+                    if enemy_attack.get('hit'):
+                        print(f"  Hit! Damage: {enemy_attack['damage']}, Player HP: {enemy_attack['target_hp']}")
+                    else:
+                        print(f"  Miss! (Roll: {enemy_attack['d20_roll']} + {enemy_attack['attack_bonus']} vs {enemy_attack['target_defense']})")
+                    
+                    victory_check = self.combat_system.check_victory(f"test_{scenario['name']}")
+                    if victory_check.get('ended'):
+                        print(f"\nCombat ended: {victory_check['outcome']}")
+                        break
+                    
+                    self.combat_system.increment_round(f"test_{scenario['name']}")
                 
                 elif decision == 'flee':
                     print(f"\nRound {round_num}: Player attempts to flee...")
@@ -161,9 +201,30 @@ class GameIntegrationTester:
                     print(f"  {flee_result.get('message')}")
                     
                     if flee_result.get('success'):
+                        print(f"\nCombat ended: fled")
                         break
                 
                 round_num += 1
+            
+            # Determine actual outcome
+            combat = self.combat_system.active_combats.get(f"test_{scenario['name']}")
+            if combat is None:
+                # Combat ended (victory or defeat) - check emitted events
+                combat_ended_events = [e for e in self.collected_events if e['event_type'] == 'combat.ended']
+                if combat_ended_events:
+                    actual_outcome = combat_ended_events[0]['data'].get('outcome', 'unknown')
+                else:
+                    actual_outcome = 'unknown'
+            else:
+                # Combat still active after all decisions exhausted
+                if not combat.player.is_alive():
+                    actual_outcome = 'defeat'
+                elif not combat.enemy.is_alive():
+                    actual_outcome = 'victory'
+                else:
+                    actual_outcome = 'ongoing'
+            
+            expected_outcome = scenario.get('expected_outcome', 'victory')
             
             # Verify events were emitted
             expected_events = ['combat.initiation.triggered', 'combat.ended']
@@ -173,8 +234,12 @@ class GameIntegrationTester:
                 if expected not in emitted_event_types:
                     errors.append(f"Expected event not emitted: {expected}")
             
+            # Validate outcome matches expectation
+            if actual_outcome != expected_outcome:
+                errors.append(f"Expected outcome '{expected_outcome}' but got '{actual_outcome}'")
+            
             success = len(errors) == 0
-            message = "Combat scenario completed successfully" if success else f"Combat scenario failed with {len(errors)} errors"
+            message = f"Combat completed: {actual_outcome}" if success else f"Combat scenario failed: {'; '.join(errors)}"
             
             return TestResult(scenario['name'], success, message, self.collected_events, errors)
             
@@ -442,7 +507,7 @@ def get_combat_scenarios() -> List[Dict[str, Any]]:
             "party": party,
             "monsters": ["orc_warrior"],
             "decisions": ["attack", "defend", "attack", "flee", "attack"] * 4,
-            "expected_outcome": "victory"
+            "expected_outcome": "fled"
         },
         {
             "name": "boss_encounter",
@@ -458,7 +523,7 @@ def get_combat_scenarios() -> List[Dict[str, Any]]:
             "party": caster_party,
             "monsters": ["dire_wolf"],
             "decisions": ["attack"] * 20,
-            "expected_outcome": "victory"
+            "expected_outcome": "defeat"
         },
         {
             "name": "melee_heavy_combat",
@@ -466,7 +531,7 @@ def get_combat_scenarios() -> List[Dict[str, Any]]:
             "party": melee_party,
             "monsters": ["zombie"],
             "decisions": ["attack"] * 20,
-            "expected_outcome": "victory"
+            "expected_outcome": "defeat"
         },
     ]
 
