@@ -13,6 +13,7 @@ import json
 from typing import Dict, List, Any, Optional
 from dataclasses import dataclass
 from enum import Enum
+from world.oracle_system import get_oracle_system, OutcomeDegree
 
 
 class SimulationResult(Enum):
@@ -307,7 +308,7 @@ class SimulationHarness:
         num_runs: int = 100
     ) -> SimulationMetrics:
         """
-        Simulate a skill check multiple times with degrees of success
+        Simulate a skill check multiple times with degrees of success and oracle outcomes
         
         Args:
             ability_score: Character's ability score (e.g., 16 for STR)
@@ -319,6 +320,7 @@ class SimulationHarness:
             SimulationMetrics with success rate and degrees
         """
         metrics = SimulationMetrics()
+        oracle = get_oracle_system()
         
         # Calculate ability modifier
         ability_modifier = (ability_score - 10) // 2
@@ -336,18 +338,53 @@ class SimulationHarness:
                 # Critical success - special effect, boon, or narrative control
                 metrics.add_result(SimulationResult.SUCCESS)
                 metrics.custom_metrics["critical_successes"] = metrics.custom_metrics.get("critical_successes", 0) + 1
+                
+                # Get oracle outcome for critical success
+                outcome = oracle.get_outcome("social_outcomes", margin)
+                metrics.custom_metrics["critical_outcomes"] = metrics.custom_metrics.get("critical_outcomes", [])
+                if isinstance(metrics.custom_metrics["critical_outcomes"], list):
+                    metrics.custom_metrics["critical_outcomes"].append(outcome.effect)
+                else:
+                    metrics.custom_metrics["critical_outcomes"] = [outcome.effect]
+                    
             elif margin >= 0:
                 # Success - normal success
                 metrics.add_result(SimulationResult.SUCCESS)
                 metrics.custom_metrics["successes"] = metrics.custom_metrics.get("successes", 0) + 1
+                
+                # Get oracle outcome for success
+                outcome = oracle.get_outcome("social_outcomes", margin)
+                metrics.custom_metrics["success_outcomes"] = metrics.custom_metrics.get("success_outcomes", [])
+                if isinstance(metrics.custom_metrics["success_outcomes"], list):
+                    metrics.custom_metrics["success_outcomes"].append(outcome.effect)
+                else:
+                    metrics.custom_metrics["success_outcomes"] = [outcome.effect]
+                    
             elif margin >= -4:
                 # Failure - normal failure, but something might still happen
                 metrics.add_result(SimulationResult.PARTIAL)
                 metrics.custom_metrics["failures"] = metrics.custom_metrics.get("failures", 0) + 1
+                
+                # Get oracle outcome for failure
+                outcome = oracle.get_outcome("social_outcomes", margin)
+                metrics.custom_metrics["failure_outcomes"] = metrics.custom_metrics.get("failure_outcomes", [])
+                if isinstance(metrics.custom_metrics["failure_outcomes"], list):
+                    metrics.custom_metrics["failure_outcomes"].append(outcome.effect)
+                else:
+                    metrics.custom_metrics["failure_outcomes"] = [outcome.effect]
+                    
             else:
                 # Critical failure (fail by 5+) - complication, extra bad
                 metrics.add_result(SimulationResult.FAILURE)
                 metrics.custom_metrics["critical_failures"] = metrics.custom_metrics.get("critical_failures", 0) + 1
+                
+                # Get oracle outcome for critical failure
+                outcome = oracle.get_outcome("social_outcomes", margin)
+                metrics.custom_metrics["critical_failure_outcomes"] = metrics.custom_metrics.get("critical_failure_outcomes", [])
+                if isinstance(metrics.custom_metrics["critical_failure_outcomes"], list):
+                    metrics.custom_metrics["critical_failure_outcomes"].append(outcome.effect)
+                else:
+                    metrics.custom_metrics["critical_failure_outcomes"] = [outcome.effect]
         
         # Add custom metrics
         metrics.custom_metrics["ability_score"] = ability_score
