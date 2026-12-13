@@ -1,0 +1,133 @@
+# Oracle Tables for Game Outcomes
+# These tables provide consistent, table-driven results for common outcomes
+# AI judgment is used for context-dependent outcomes (social, narrative, creative)
+
+# Combat critical hit table (rolled on critical success)
+combat_critical_hits:
+  description: "Extra effects on critical hits"
+  tables:
+    slashing:
+      - {roll: "1-2", effect: "Deep wound - target bleeds 1d4 per round"}
+      - {roll: "3-4", effect: "Disarm - target drops weapon"}
+      - {roll: "5-6", effect: "Sunder armor - armor AC reduced by 2"}
+      - {roll: "7-8", effect: "Cleave - hit additional target nearby"}
+      - {roll: "9-10", effect: "Vicious wound - target must make CON save or fall prone"}
+      - {roll: "11-12", effect: "Brutal impact - target pushed 1d6 feet"}
+    bludgeoning:
+      - {roll: "1-2", effect: "Concussive - target stunned for 1 round"}
+      - {roll: "3-4", effect: "Knockback - target pushed 2d6 feet"}
+      - {roll: "5-6", effect: "Break bone - target disadvantage on STR checks"}
+      - {roll: "7-8", effect: "Overwhelming force - target knocked prone"}
+      - {roll: "9-10", effect: "Shatter guard - target can't use reactions"}
+      - {roll: "11-12", effect: "Brutal blow - target must save or be dazed"}
+    piercing:
+      - {roll: "1-2", effect: "Vital strike - double damage dice"}
+      - {roll: "3-4", effect: "Pin - target restrained until freed"}
+      - {roll: "5-6", effect: "Rupture - target bleeds 1d6 per round"}
+      - {roll: "7-8", effect: "Precise - target loses 1d4 next turn"}
+      - {roll: "9-10", effect: "Impale - target stuck on weapon, can't move"}
+      - {roll: "11-12", effect: "Fatal aim - target must save or be killed"}
+
+# Combat fumble table (rolled on critical failure)
+combat_fumbles:
+  description: "Complications on critical failures"
+  tables:
+    general:
+      - {roll: "1-2", effect: "Weapon stuck - lose action next round"}
+      - {roll: "3-4", effect: "Off balance - prone and disadvantage"}
+      - {roll: "5-6", effect: "Disarmed - weapon falls 1d6 feet away"}
+      - {roll: "7-8", effect: "Exposed - ally gains advantage against you"}
+      - {roll: "9-10", effect: "Struck - hit by attack of opportunity"}
+      - {roll: "11-12", effect: "Fatigued - disadvantage on next attack"}
+
+# Spell manifestation table (how spells appear based on success degree)
+spell_manifestation:
+  description: "Narrative description of spell effects"
+  tables:
+    evocation:
+      critical_success: "The spell erupts with overwhelming power, exceeding expectations"
+      success: "The spell functions as intended, with standard effects"
+      failure: "The spell fizzles weakly, producing minimal effect"
+      critical_failure: "The spell backfires, affecting caster or nearby allies"
+    illusion:
+      critical_success: "The illusion is perfectly realistic, indistinguishable from reality"
+      success: "The illusion appears convincing but not perfect"
+      failure: "The illusion flickers and is obviously fake"
+      critical_failure: "The illusion backfires, revealing caster's location"
+    necromancy:
+      critical_success: "The undead rise with full power and loyalty"
+      success: "The undead rise but are weak and easily commanded"
+      failure: "The spell fails, bones remain inert"
+      critical_failure: "The undead rise but are confused and may attack caster"
+
+# Social outcome table (NPC reactions based on success degree)
+social_outcomes:
+  description: "How NPCs react based on persuasion/intimidation degree"
+  tables:
+    persuasion:
+      critical_success: "NPC becomes ally, offers help and resources"
+      success: "NPC agrees to cooperate, provides information"
+      failure: "NPC refuses but remains neutral"
+      critical_failure: "NPC becomes hostile, may report to authorities"
+    intimidation:
+      critical_success: "NPC complies out of fear, provides what you want"
+      success: "NPC complies reluctantly, may seek revenge later"
+      failure: "NPC resists but doesn't attack"
+      critical_failure: "NPC attacks or calls for help"
+
+# Exploration outcome table (what happens during exploration)
+exploration_outcomes:
+  description: "Results of exploration checks"
+  tables:
+    discovery:
+      critical_success: "Find major secret, treasure, or shortcut"
+      success: "Find useful information or minor treasure"
+      failure: "Find nothing of value"
+      critical_failure: "Trigger trap or attract unwanted attention"
+    travel:
+      critical_success: "Travel faster than expected, arrive early"
+      success: "Travel at normal speed"
+      failure: "Travel slower than expected, arrive late"
+      critical_failure: "Get lost, encounter random danger"
+
+# Trap effects table (what happens when trap triggers)
+trap_effects:
+  description: "Effects of traps based on success/failure"
+  tables:
+    mechanical:
+      critical_success: "Disarm trap completely, gain advantage"
+      success: "Disarm trap, avoid damage"
+      failure: "Trigger trap, take damage but survive"
+      critical_failure: "Trigger worse trap, take heavy damage"
+    magical:
+      critical_success: "Absorb trap magic, gain temporary spell"
+      success: "Avoid trap effect completely"
+      failure: "Take minor magical effect"
+      critical_failure: "Take major magical effect, possible curse"
+
+# Weather/environment effects
+weather_effects:
+  description: "How weather affects actions"
+  tables:
+    clear:
+      modifier: 0
+      description: "Perfect conditions, no penalties"
+    cloudy:
+      modifier: -1
+      description: "Poor visibility, ranged attacks at disadvantage"
+    rain:
+      modifier: -2
+      description: "Slippery, difficult terrain, fire spells weakened"
+    storm:
+      modifier: -4
+      description: "Dangerous conditions, disadvantage on most checks"
+    fog:
+      modifier: -3
+      description: "Limited visibility, concealment for all"
+
+# Usage notes:
+# - Use oracle tables for consistent, predictable outcomes
+# - Use AI judgment for context-dependent outcomes (social, narrative)
+# - Combine both: AI can reference tables but adapt to context
+# - Scale outcomes based on exact margin (success by 1 vs success by 8)
+# - Narration should match the degree and context
