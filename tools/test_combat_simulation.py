@@ -119,7 +119,7 @@ def test_combat_balance():
             
             # Check final state
             final_check = combat_system.check_victory(f"test_{i}_{char.name}")
-            if not final_check["ended"]:
+            if not final_check.get("ended", False):
                 print(f"    Combat did not end after {max_rounds} rounds")
 
 
