@@ -207,12 +207,11 @@ class SimulationHarness:
         metrics = SimulationMetrics()
         
         for run in range(num_runs):
-            # Simple combat simulation
-            # This is a placeholder - will be replaced with actual combat system
+            # Simple combat simulation - simulate rounds until one side is defeated
             result = self._simulate_simple_combat(party, monsters)
             metrics.add_result(result)
             
-            # Record some rolls
+            # Record some rolls for metrics
             roll = random.randint(1, 20)
             metrics.add_roll(roll)
         
@@ -226,22 +225,77 @@ class SimulationHarness:
         """
         Simple combat simulation for testing
         
-        This is a basic simulation - will be replaced with actual combat system
+        This simulates combat rounds where each side attacks based on their stats
         """
-        # Calculate total party HP
+        # Calculate party stats
         party_hp = sum(char.get("hp", 10) for char in party)
+        party_ac = sum(char.get("ac", 12) for char in party) / len(party) if party else 12
+        party_damage = sum(self._parse_damage(char.get("damage", "1d6")) for char in party)
+        
+        # Calculate monster stats
         monster_hp = sum(monster.get("hp", 5) for monster in monsters)
+        monster_ac = sum(monster.get("ac", 13) for monster in monsters) / len(monsters) if monsters else 13
+        monster_damage = sum(self._parse_damage(monster.get("damage", "1d4+1")) for monster in monsters)
         
-        # Simple resolution: compare total HP with some randomness
-        party_power = party_hp + random.randint(0, 10)
-        monster_power = monster_hp + random.randint(0, 10)
+        # Simulate combat rounds
+        rounds = 0
+        max_rounds = 20  # Prevent infinite loops
         
-        if party_power > monster_power:
-            return SimulationResult.SUCCESS
-        elif party_power == monster_power:
-            return SimulationResult.PARTIAL
-        else:
+        while party_hp > 0 and monster_hp > 0 and rounds < max_rounds:
+            rounds += 1
+            
+            # Party attacks monsters
+            for char in party:
+                attack_roll = random.randint(1, 20)
+                if attack_roll >= monster_ac:  # Hit
+                    damage = self._roll_damage(char.get("damage", "1d6"))
+                    monster_hp -= damage
+            
+            # Check if monsters are defeated
+            if monster_hp <= 0:
+                return SimulationResult.SUCCESS
+            
+            # Monsters attack party
+            for monster in monsters:
+                attack_roll = random.randint(1, 20)
+                if attack_roll >= party_ac:  # Hit
+                    damage = self._roll_damage(monster.get("damage", "1d4+1"))
+                    party_hp -= damage
+        
+        # If we reach max rounds or party is defeated
+        if party_hp <= 0:
             return SimulationResult.FAILURE
+        else:
+            return SimulationResult.PARTIAL
+    
+    def _parse_damage(self, damage_string: str) -> int:
+        """Parse damage string and return average damage"""
+        # Simple parsing for "1d6+2" format
+        if "+" in damage_string:
+            parts = damage_string.split("+")
+        elif "-" in damage_string:
+            parts = damage_string.split("-")
+        else:
+            parts = [damage_string]
+        
+        dice_part = parts[0]
+        modifier = int(parts[1]) if len(parts) > 1 else 0
+        
+        # Parse dice (e.g., "1d6" -> average 3.5)
+        if "d" in dice_part:
+            num_dice, die_sides = dice_part.split("d")
+            num_dice = int(num_dice) if num_dice else 1
+            die_sides = int(die_sides)
+            average_damage = (num_dice * (die_sides + 1)) / 2
+        else:
+            average_damage = int(dice_part)
+        
+        return int(average_damage + modifier)
+    
+    def _roll_damage(self, damage_string: str) -> int:
+        """Roll damage and return total"""
+        result = self.dice_roller.roll(damage_string)
+        return result.get("total", 0)
     
     def simulate_skill_check(
         self,
@@ -318,15 +372,32 @@ class SimulationHarness:
         difficulty_mod = difficulty_mods.get(difficulty, 0)
         target_cr = party_level + difficulty_mod
         
+        # Load monster data to get valid CR range
+        try:
+            from world import dnd_data
+            monsters = dnd_data.get_monsters()
+            available_crs = [m.get("cr", 0) for m in monsters.values()]
+            min_cr = min(available_crs) if available_crs else 0
+            max_cr = max(available_crs) if available_crs else 20
+        except:
+            # Fallback if data not available
+            min_cr, max_cr = 0, 20
+        
+        # Adjust target CR to be within available range
+        if target_cr < min_cr:
+            target_cr = min_cr
+        elif target_cr > max_cr:
+            target_cr = max_cr
+        
         for run in range(num_runs):
-            # Simple encounter generation simulation
-            # This is a placeholder - will be replaced with actual encounter generator
-            
-            # Generate random CR
-            cr = random.randint(1, 20)
+            # Generate CR within reasonable range of target
+            # Use a range that allows for variation but stays appropriate
+            cr_range = max(1, abs(target_cr - min_cr) // 2)
+            cr = random.randint(max(min_cr, target_cr - cr_range), 
+                               min(max_cr, target_cr + cr_range))
             metrics.add_roll(cr)
             
-            # Check if appropriate for difficulty
+            # Check if appropriate for difficulty (within 2 CR of target)
             if abs(cr - target_cr) <= 2:
                 metrics.add_result(SimulationResult.SUCCESS)
             else:
@@ -335,6 +406,7 @@ class SimulationHarness:
         metrics.custom_metrics["party_level"] = party_level
         metrics.custom_metrics["difficulty"] = difficulty
         metrics.custom_metrics["target_cr"] = target_cr
+        metrics.custom_metrics["cr_range"] = f"{min_cr}-{max_cr}"
         
         return metrics
     
