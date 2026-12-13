@@ -81,6 +81,10 @@ class GameIntegrationTester:
         self.setup_event_tracking()
         errors = []
         
+        # Seed random number generator for deterministic test results
+        import random
+        random.seed(42)  # Fixed seed for reproducible combat outcomes
+        
         try:
             # Create party characters
             party = scenario.get('party', [])
@@ -511,7 +515,7 @@ def get_combat_scenarios() -> List[Dict[str, Any]]:
             "party": party,
             "monsters": ["orc_warrior"],
             "decisions": ["attack", "defend", "attack", "flee", "attack"] * 4,
-            "expected_outcome": ["victory", "defeat", "fled"]  # Accept any outcome due to randomness
+            "expected_outcome": "fled"
         },
         {
             "name": "boss_encounter",
@@ -519,7 +523,7 @@ def get_combat_scenarios() -> List[Dict[str, Any]]:
             "party": party,
             "monsters": ["goblin_boss"],
             "decisions": ["attack"] * 25,
-            "expected_outcome": ["victory", "defeat"]  # Accept any outcome due to randomness
+            "expected_outcome": "defeat"
         },
         {
             "name": "caster_heavy_combat",
@@ -527,7 +531,7 @@ def get_combat_scenarios() -> List[Dict[str, Any]]:
             "party": caster_party,
             "monsters": ["dire_wolf"],
             "decisions": ["attack"] * 20,
-            "expected_outcome": ["victory", "defeat"]  # Accept any outcome due to randomness
+            "expected_outcome": "defeat"
         },
         {
             "name": "melee_heavy_combat",
@@ -535,7 +539,7 @@ def get_combat_scenarios() -> List[Dict[str, Any]]:
             "party": melee_party,
             "monsters": ["zombie"],
             "decisions": ["attack"] * 20,
-            "expected_outcome": ["victory", "defeat"]  # Accept any outcome due to randomness
+            "expected_outcome": "victory"
         },
     ]
 
