@@ -324,11 +324,57 @@ class NarrativeSystem:
             assignments = self._parse_ability_assignments(message)
             method = creation_state.get('method', 'standard')
             if not assignments:
-                responses.append(Dialog(
-                    "DM",
-                    "I didn't catch that. Reply like: 'STR 15, DEX 14, CON 13, INT 12, WIS 10, CHA 8'",
-                    "error"
-                ))
+                # Semantic intent classification (LLM-driven, no keyword matching)
+                intent = self._classify_attribute_assignment_intent(message)
+                if intent == "explain":
+                    responses.append(Dialog(
+                        "DM",
+                        "Ability scores determine your character's strengths. "
+                        "STR (Strength) = physical power, DEX (Dexterity) = agility, "
+                        "CON (Constitution) = endurance, INT (Intelligence) = reasoning, "
+                        "WIS (Wisdom) = perception, CHA (Charisma) = personality. "
+                        "To assign them, reply like: 'STR 15, DEX 14, CON 13, INT 12, WIS 10, CHA 8'",
+                        "narration"
+                    ))
+                elif intent == "change_method":
+                    responses.append(Dialog(
+                        "DM",
+                        "You can still change the ability method. Would you like to:\n"
+                        "- Use Standard Array: 15, 14, 13, 12, 10, 8\n"
+                        "- Use Point Buy: 27 points, scores 8-15\n"
+                        "Or continue with ability assignment? Reply like: 'STR 15, DEX 14, CON 13, INT 12, WIS 10, CHA 8'",
+                        "narration"
+                    ))
+                elif intent == "pick_for_me":
+                    # Gently lead the player with a suggested build
+                    suggested = "STR 15, DEX 14, CON 13, INT 12, WIS 10, CHA 8"
+                    responses.append(Dialog(
+                        "DM",
+                        "Of course! Here's a balanced starting build for you:\n"
+                        f"'{suggested}'\n"
+                        "You can use this as-is, or adjust it to fit your vision. "
+                        "Just reply with the values you'd like, like: 'STR 15, DEX 14, CON 13, INT 12, WIS 10, CHA 8'",
+                        "narration"
+                    ))
+                elif intent == "assign":
+                    # The parser missed it but intent says they're trying to assign —
+                    # re-parse with a more lenient approach or nudge them
+                    responses.append(Dialog(
+                        "DM",
+                        "It sounds like you're trying to assign abilities. "
+                        "Please use this format: 'STR 15, DEX 14, CON 13, INT 12, WIS 10, CHA 8'",
+                        "narration"
+                    ))
+                else:
+                    # "other" — confused, off-topic, emotional, etc.
+                    # Provide gentle guidance without being a dead-end error
+                    responses.append(Dialog(
+                        "DM",
+                        "No rush! Whenever you're ready, assign your ability scores. "
+                        "You can reply like: 'STR 15, DEX 14, CON 13, INT 12, WIS 10, CHA 8'. "
+                        "If you'd like me to explain the options or suggest a build, just ask.",
+                        "narration"
+                    ))
             elif set(assignments.keys()) != set(ABILITY_KEYS):
                 missing = sorted(set(ABILITY_KEYS) - set(assignments.keys()))
                 responses.append(Dialog("DM", f"Missing abilities: {', '.join(missing)}. Try again.", "error"))
@@ -516,6 +562,55 @@ class NarrativeSystem:
                     creation_state['name'] = None
 
         return self._wrap_creation_response(responses, creation_state, message)
+
+    # ------------------------------------------------------------------
+    # Semantic intent classification for character creation
+    # ------------------------------------------------------------------
+    def _classify_attribute_assignment_intent(self, message: str) -> str:
+        """
+        Classify the player's intent during attribute_assignment phase using LLM.
+        Returns one of: 'explain', 'change_method', 'pick_for_me', 'assign', 'other'.
+        Falls back to 'other' when LLM is unavailable.
+        """
+        if not self.ai:
+            return "other"
+
+        prompt = f"""Analyze this player message during D&D character creation (ability score assignment step).
+
+The player needs to assign ability scores like: 'STR 15, DEX 14, CON 13, INT 12, WIS 10, CHA 8'
+
+Classify the player's intent. Respond with JSON: {{"intent": "<one of: explain, change_method, pick_for_me, assign, other>"}}
+
+Categories:
+- "explain": asking what ability scores are, how they work, or what they mean
+- "change_method": wants to change ability generation method (Standard Array vs Point Buy)
+- "pick_for_me": wants the DM/system to choose or suggest values for them
+- "assign": providing ability score values (may be informal, e.g. "strength 15, dex 14")
+- "other": anything else (greetings, off-topic, confused statements, emotional expressions)
+
+Examples:
+- "I don't understand ability scores" -> {{"intent": "explain"}}
+- "What does STR do?" -> {{"intent": "explain"}}
+- "Can you explain what that means?" -> {{"intent": "explain"}}
+- "I changed my mind" -> {{"intent": "change_method"}}
+- "Can I use point buy instead?" -> {{"intent": "change_method"}}
+- "Can you just choose for me?" -> {{"intent": "pick_for_me"}}
+- "Pick something simple" -> {{"intent": "pick_for_me"}}
+- "I'm overwhelmed by choices" -> {{"intent": "other"}}
+- "STR 15, DEX 14, CON 13, INT 12, WIS 10, CHA 8" -> {{"intent": "assign"}}
+- "strength 15, dexterity 14" -> {{"intent": "assign"}}
+- "Code Monkey like Fritos" -> {{"intent": "other"}}
+
+Player message: "{message}"
+Respond with ONLY the JSON object."""
+
+        try:
+            data = self.ai.generate_structured_data(prompt, {"intent": "string"})
+            if isinstance(data, dict) and "intent" in data:
+                return data["intent"]
+        except Exception as e:
+            logger.warning(f"Semantic intent classification failed: {e}")
+        return "other"
 
     # ------------------------------------------------------------------
     # helpers for guide_character_creation

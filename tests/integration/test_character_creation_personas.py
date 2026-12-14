@@ -39,12 +39,7 @@ class CharacterCreationPersonaTester:
     
     def __init__(self):
         self.ai_system = Mock()
-        self.ai_system.generate_structured_data.return_value = {
-            "traits": "Brave and determined",
-            "ideals": "Justice and protection", 
-            "bonds": "Family and friends",
-            "flaws": "Proud and stubborn"
-        }
+        self.ai_system.generate_structured_data.side_effect = self._mock_generate_structured_data
         self.ai_system.generate_text.return_value = "A brave adventurer seeking glory."
         
         self.character_builder = CharacterBuilder(self.ai_system)
@@ -56,7 +51,41 @@ class CharacterCreationPersonaTester:
         self.world_controller.character_manager.add_character = Mock()
         
         self.narrative_system = NarrativeSystem(self.world_controller, self.ai_system)
-    
+
+    def _mock_generate_structured_data(self, prompt: str, response_format: dict) -> dict:
+        """Mock that inspects the prompt and returns appropriate structured data."""
+        # Personality/background generation (existing behavior)
+        if "traits" in response_format or "ideals" in response_format:
+            return {
+                "traits": "Brave and determined",
+                "ideals": "Justice and protection",
+                "bonds": "Family and friends",
+                "flaws": "Proud and stubborn"
+            }
+        # Intent classification for attribute_assignment phase
+        if "intent" in response_format:
+            # Extract just the player message from the prompt
+            # The prompt format is: Player message: "<message>"
+            import re
+            msg_match = re.search(r'Player message:\s*"(.+?)"', prompt, re.DOTALL)
+            player_msg = msg_match.group(1).lower() if msg_match else prompt.lower()
+            
+            if any(w in player_msg for w in ["don't understand", "explain", "what does", "what is", "how do", "not sure"]):
+                return {"intent": "explain"}
+            if any(w in player_msg for w in ["change", "instead", "different method"]):
+                return {"intent": "change_method"}
+            if any(w in player_msg for w in ["choose for me", "pick for me", "pick something", "just pick", "choose for"]):
+                return {"intent": "pick_for_me"}
+            # Check if the player message looks like ability assignment
+            # Use word-boundary matching to avoid false positives (e.g. "confused" containing "con")
+            import re
+            if re.search(r'\bstr\b|\bdex\b|\bcon\b|\bint\b|\bwis\b|\bcha\b|\bstrength\b|\bdexterity\b|\bconstitution\b|\bintelligence\b|\bwisdom\b|\bcharisma\b', player_msg):
+                return {"intent": "assign"}
+            return {"intent": "other"}
+        # Fallback
+        return {"traits": "Brave and determined", "ideals": "Justice and protection",
+                "bonds": "Family and friends", "flaws": "Proud and stubborn"}
+
     def create_personas(self) -> List[AIPersona]:
         """Create diverse AI personas for testing"""
         return [
