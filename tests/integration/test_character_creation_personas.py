@@ -61,6 +61,15 @@ class CharacterCreationPersonaTester:
         """Create diverse AI personas for testing"""
         return [
             AIPersona(
+                name="Code Monkey Newbie",
+                personality="Simple, earnest, slightly awkward but with big warm fuzzy secret heart",
+                communication_style="Speaks in simple terms, references Fritos and Mountain Dew, wants to fit in but feels out of place",
+                knowledge_level="beginner",
+                confusion_triggers=["everything - overwhelmed by choices", "social interactions", "making decisions"],
+                motivation="Wants to make a character that's 'like you' - wants to fit in and be accepted",
+                expected_flow_issues=["needs lots of reassurance", "may defer to others' choices", "wants simple options"]
+            ),
+            AIPersona(
                 name="Confused Beginner",
                 personality="Eager but overwhelmed by options",
                 communication_style="Asks many clarifying questions, sometimes contradictory",
@@ -157,7 +166,18 @@ class CharacterCreationPersonaTester:
                 base_flow.append(f"I'm confused about {trigger}")
         
         # Add personality-specific responses
-        if persona.name == "Roleplay Focus":
+        if persona.name == "Code Monkey Newbie":
+            base_flow.extend([
+                "Code Monkey like Fritos... I mean, what should I pick?",
+                "I want to be like you, whatever that means",
+                "Code Monkey not crazy, just proud... of my character choices?",
+                "What would a simple man with a big warm fuzzy secret heart pick?",
+                "I like Tab and Mountain Dew... err, I mean what's a good class?",
+                "Code Monkey hang around at front desk... I mean, can I just pick something simple?",
+                "I want to make people say 'Code Monkey like you' about my character",
+                "Maybe manager want to write god damned login page himself... I mean, can you just choose for me?",
+            ])
+        elif persona.name == "Roleplay Focus":
             base_flow.extend([
                 "I want to play a noble knight who redeems their family's honor",
                 "What race would fit that concept?",
@@ -300,6 +320,26 @@ class TestCharacterCreationPersonas:
         # Different personas should have different conversation lengths
         assert len(set(conversation_patterns)) > 1, "Personas should produce varied conversation patterns"
     
+    def test_code_monkey_persona_flow(self):
+        """Test that Code Monkey persona gets appropriate guidance and references"""
+        personas = self.tester.create_personas()
+        code_monkey = next(p for p in personas if p.name == "Code Monkey Newbie")
+        
+        result = self.tester.test_persona_flow(code_monkey)
+        
+        # Code Monkey should get lots of guidance and reassurance
+        assert result["response_count"] > 8, "Code Monkey should receive multiple guidance responses"
+        
+        # Should not have critical errors (some confusion is expected for this persona)
+        critical_errors = [e for e in result["errors"] if "Exception" in e or "error state" in e]
+        assert len(critical_errors) == 0, f"Code Monkey flow had critical errors: {critical_errors}"
+        
+        # Check that Code Monkey references are present in the conversation
+        conversation_text = " ".join(result.get("messages", []))
+        code_monkey_references = ["Fritos", "Mountain Dew", "Code Monkey", "simple man", "fuzzy secret heart"]
+        found_references = sum(1 for ref in code_monkey_references if ref.lower() in conversation_text.lower())
+        assert found_references >= 3, f"Code Monkey should reference their character traits, found {found_references}"
+
     def test_priming_conversations(self):
         """Test that conversations can be primed appropriately"""
         persona = AIPersona(
