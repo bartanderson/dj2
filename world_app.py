@@ -2266,8 +2266,9 @@ def guide_character_creation():
     # Get current creation state from the custom session object
     creation_state = getattr(session_obj, "creation_state", None)
 
-    # Process through AI narrative system
-    result = wc.narrative_system.guide_character_creation(
+    # Process through AI narrative system using conversational approach
+    # (Draft Object Agentic Loop - replaces rigid state machine)
+    result = wc.narrative_system.guide_character_creation_conversational(
         player_id,
         message,
         creation_state
