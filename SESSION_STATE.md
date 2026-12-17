@@ -1,41 +1,66 @@
-# SESSION STATE - session 67 handoff
+# SESSION STATE - session 68 handoff
 _Overwrite completely each session. Not authoritative - see dj2/TRACKER.md for truth._
 
-## Active branch: main
-Clean state. No code changes this session.
+## Active branch: feat/character-creation-automation
+Uncommitted changes for conversational character creation redesign.
 
-## What happened this session (session 67)
+## What happened this session (session 68)
 
-### World Compiler / Semantic Runtime architecture ingested
+### Conversational Character Creation Redesign
 
-Bart shared a detailed architecture proposal: Semantic Runtime and World Compiler.
-Key insight: the world description language becomes the language of the system,
-not code for elements of it. Compiler generates runtime machinery from declarative
-schemas rather than hand-wiring it.
+**Objective:** Redesign character creation from rigid state machine to gentle, iterative conversation using Draft Object Agentic Loop. Players should show organic interest (buy-in earned through good DM responses), never be forced to declare "I want to create a character" upfront.
 
-New item to be added, Bart manually put this here, not sure where else it might go.
-https://github.com/openai/openai-python/blob/main/httpx2.md
+**Key decisions made:**
+1. **Adopt Draft Object Agentic Loop** from Unified Spec §17
+   - Flow: player message → LLM receives (draft + message + valid options) → returns `{updated_draft, dm_response}` → Python validates and nullifies invalid fields → only `dm_response` shown to user
+   - Benefit: Gentle, iterative conversation instead of rigid state machine
 
-**New item filed:**
-- G0: World Description Language and IR — foundation layer, precedes G1/G2/G3
-  - Research gate: Inform 7 entity model, Souffle (Datalog), Bevy ECS scheduler,
-    Greg Young on event sourcing
-  - Scope: define entity schema format + event consequence model only
-  - Deliverable: design note with Door/Goblin/Torch examples + compile target
-  - Shape rules: no Turing-complete schemas, keep IR and runtime separate
+2. **Organic Buy-In Model**
+   - Players start curious (low interest), interest grows based on DM response quality
+   - Progression: curious → interested → engaged → motivated → committed
+   - Never force players to learn terms they don't understand (ability scores, class names)
 
-**Dependency chain updated:**
-G0 -> G1/G2 -> G3 -> G4 -> World Exploration -> Dungeon
+3. **Reusable Persona Agent System**
+   - Created `.scratch/persona_agent_system.py` with `PersonaAgent` class and `PERSONAS` dict
+   - 6 personas: code_monkey, curious_explorer, confused_beginner, concept_driven, hesitant_but_interested, world_interested
+   - InterestTracker class tracks player interest (0-100) and adjusts based on DM quality
+
+4. **Grading-Based Improvement**
+   - Grade DM performance first, then improve based on specific issues identified
+   - Baseline grading: DM scored POOR with specific issues (tone 28.6%, natural guidance 57.1%, question answering 57.1%, interest recognition 57.1%)
+   - Improved DM prompts based on grading feedback
+
+**Files created/modified:**
+- ✅ `world/character_draft.py` - CharacterDraft and CharacterConcept classes with validation
+- ✅ `world/narrative_system.py` - Added `guide_character_creation_conversational()` method (line 234)
+- ✅ `docs/design/CONVERSATIONAL_CHARACTER_CREATION_SPEC.md` - Design specification
+- ✅ `.scratch/persona_agent_system.py` - Reusable persona agent system
+- ✅ `.scratch/grade_dm_performance.py` - DM grading system
+- ✅ `.scratch/test_improved_dm_responses.py` - Test improved DM responses
+- ✅ `.scratch/test_real_llm_conversation.py` - Test with real LLM (created but not yet run)
+
+**Current state:**
+- ✅ CharacterDraft dataclass with validation
+- ✅ guide_character_creation_conversational() method added
+- ✅ DM grading system created and run (baseline: POOR grade)
+- ✅ Improved DM prompts based on grading feedback
+- ⏳ Need to run real LLM conversations to validate improvements
+- ⏳ Need to wire guide_character_creation_conversational() into game flow
+- ⏳ Need to clean up and consolidate scratch files
+- ⏳ Need to commit work
+
+**LLM Server Status:**
+- Running on port 8083 (profile: analysis, model: Qwen3-VL-8B)
 
 ## Next session priorities
-1. G0: Research gate (Inform 7, Souffle, Bevy scheduler, Greg Young event sourcing)
-   then write the design note specifying entity schema and event consequence formats
-2. G1: Analyze world event chain (blocked on G0 schema decisions for new wiring)
-2. G2: World decoration/overlay system (Door schema is a G0 deliverable example)
-3. G3: NarrativeService (CONSEQUENCE phase narration, single-shot LLM)
+1. Run real LLM conversation test to validate DM improvements
+2. Wire guide_character_creation_conversational() into game flow (replace legacy calls)
+3. Clean up old per-test scratch files, consolidate into reusable persona agent system
+4. Commit work on feat/character-creation-automation branch
+5. Test with real player conversations to ensure organic buy-in works naturally
 
 ## Hardware facts
-- LLM: Qwen3-8B, on-demand subprocess started by Determined UI on launch (port 8081)
+- LLM: Qwen3-VL-8B, running on port 8083 for analysis
 - No NSSM services. Model managed by Determined via llm_client.py.
 
 ## Two-terminal reminder

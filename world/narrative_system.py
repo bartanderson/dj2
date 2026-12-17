@@ -3,6 +3,7 @@
 Narrative System – handles backstory, connections, revelations, and pacing.
 Uses OG System data for all mechanical references.
 """
+import json
 import logging
 import random
 import re
@@ -228,7 +229,132 @@ class NarrativeSystem:
             # Future: self.generate_quest(location_id, "First discovery")
 
     # ----------------------------------------------------------------------
-    # Character Creation Guidance (OG System)
+    # Conversational Character Creation (Draft Object Pattern)
+    # ----------------------------------------------------------------------
+    def guide_character_creation_conversational(self, player_id, message, creation_state):
+        """
+        Conversational character creation using the Draft Object Agentic Loop.
+        
+        Instead of forcing players through a rigid state machine, this method:
+        1. Receives the player's message
+        2. Sends it to the LLM with the current Draft and valid options
+        3. LLM extracts concept, updates Draft, and generates conversational response
+        4. Python validates the updated Draft against dnd_data
+        5. Returns the DM's response
+        
+        The goal is a gentle, natural conversation where the DM listens carefully
+        and helps the player express their character concept without forcing them
+        to learn D&D mechanics upfront.
+        """
+        from world.character_draft import CharacterDraft
+        
+        # Initialize or update the draft
+        if not isinstance(creation_state, dict) or not creation_state:
+            creation_state = {
+                'draft': CharacterDraft().to_dict(),
+                'conversation': [],
+            }
+        
+        # Add player message to conversation history
+        if message:
+            creation_state['conversation'].append(("player", message))
+        
+        # Convert draft to dict for LLM
+        draft_dict = creation_state['draft']
+        
+        # Build prompt for LLM
+        valid_races = ", ".join(dnd_data.get_race_list())
+        valid_classes = ", ".join(dnd_data.get_class_list())
+        
+        prompt = f"""You are a helpful AI Dungeon Master guiding a player through character creation.
+
+Current character draft:
+{json.dumps(draft_dict, indent=2)}
+
+Player message: "{message}"
+
+Valid races: {valid_races}
+Valid classes: {valid_classes}
+Valid abilities: STR, DEX, CON, INT, WIS, CHA
+
+Your task:
+1. Listen carefully to what the player says and extract their character concept
+2. Update the draft with any new information (name, race, class, concept priorities, backstory, relationships, aspirations, fears, weaknesses, etc.)
+3. Generate a conversational DM response that:
+   - DIRECTLY ANSWERS what the player asked (don't deflect with generic responses)
+   - Uses an EXPLORATORY, CONVERSATIONAL tone (not formal or pushy)
+   - Asks a natural FOLLOW-UP QUESTION to engage the player further
+   - Offers choices in accessible terms, not mechanics jargon
+   - Does NOT force character creation - let players discover it organically
+   - Adapts tone to player's interest level:
+     * If player is CURIOUS (asking basic questions): Be exploratory, informative, invite participation
+     * If player is INTERESTED (showing enthusiasm): Build on their interest, offer specific options
+     * If player is MOTIVATED (ready to proceed): Guide toward creation naturally
+   - Uses second-person language ("you'd be", "you might") to make it immersive
+   - AVOIDS phrases like "Ready to create?" or "Let's build" - these are pushy
+   - INSTEAD uses: "What sounds interesting?" or "Does that sound like you?" or "What appeals to you?"
+
+The conversation should feel natural and gentle. The player should not feel like they're filling out a form.
+
+Respond with JSON: {{"updated_draft": {{...}}, "dm_response": "..."}}
+
+The updated_draft should include all fields from the current draft, plus any new information extracted from the player's message.
+The dm_response should be conversational prose that guides the player naturally.
+
+Examples of GOOD responses:
+- Player asks "What kind of stories do you tell?" → "We tell stories where you decide what happens! You might explore ancient ruins, navigate political intrigue, survive in the wild, or uncover forbidden secrets. What kind of story sounds interesting to you - exploring, fighting, solving puzzles, or talking your way through?"
+- Player asks "What can I do?" → "You can do lots of things! Fight monsters, solve puzzles, talk to people, explore dungeons, or uncover secrets. What sounds more fun to you - fighting, solving problems, talking, or exploring?"
+- Player says "I could see myself as a warrior" → "Being a warrior means you're tough and strong in combat! You protect others, excel in physical fights, and can take a lot of punishment. Does that sound like the kind of character you'd want to play?"
+
+Examples of BAD responses (avoid these):
+- "Ready to create your character? Great! Let's start..." (pushy, forces creation)
+- "The game offers many options and possibilities." (generic, doesn't answer question)
+- "We tell stories of heroes and villains." (too formal, doesn't engage)"""
+
+        try:
+            # Call LLM to update draft and generate response
+            response_data = self.ai.generate_structured_data(prompt, {
+                "updated_draft": "object",
+                "dm_response": "string"
+            })
+            
+            if not isinstance(response_data, dict):
+                raise ValueError("LLM did not return expected format")
+            
+            updated_draft_dict = response_data.get("updated_draft", {})
+            dm_response = response_data.get("dm_response", "Let's continue building your character.")
+            
+            # Create CharacterDraft from updated dict
+            updated_draft = CharacterDraft.from_dict(updated_draft_dict)
+            
+            # Validate against dnd_data
+            errors = updated_draft.validate(dnd_data)
+            if errors:
+                # Nullify invalid fields and ask player to clarify
+                updated_draft = updated_draft.nullify_invalid_fields(dnd_data)
+                dm_response += " I noticed some issues with your choices. Let's clarify those."
+            
+            # Update creation state
+            creation_state['draft'] = updated_draft.to_dict()
+            creation_state['conversation'].append(("dm", dm_response))
+            
+            return {
+                "responses": [Dialog("DM", dm_response)],
+                "new_state": creation_state
+            }
+            
+        except Exception as e:
+            logger.error(f"Conversational character creation failed: {e}")
+            # Fallback to gentle guidance
+            fallback_response = "Let's take this step by step. What kind of character are you imagining? Don't worry about mechanics yet - just tell me what sounds fun to you."
+            creation_state['conversation'].append(("dm", fallback_response))
+            return {
+                "responses": [Dialog("DM", fallback_response)],
+                "new_state": creation_state
+            }
+    
+    # ----------------------------------------------------------------------
+    # Character Creation Guidance (OG System) - Legacy State Machine
     # ----------------------------------------------------------------------
     def guide_character_creation(self, player_id, message, creation_state):
         """

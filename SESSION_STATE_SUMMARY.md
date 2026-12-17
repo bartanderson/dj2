@@ -2,102 +2,97 @@
 
 ## Current Session Status
 
-**Date**: 2026-12-13
-**Branch**: `feat/combat-system`
+**Date**: 2026-12-15
+**Branch**: `feat/character-creation-automation`
 **Repository**: dj2
-**Status**: Multiple systems built and tested, ready for play loop simulation
+**Status**: Conversational character creation redesign in progress
 
 ## What Was Accomplished This Session
 
-### 1. Combat System ✅ COMPLETE
-- **File**: `world/combat_system.py` (520 lines)
-- **Tests**: 16/16 passing
-- **Features**: 
-  - Turn-based combat with initiative
-  - Attack resolution (d20 + modifier vs AC)
-  - Damage calculation and HP tracking
-  - Victory/defeat conditions
-  - Flee mechanics, defend action, healing items
-  - Event emission for escalation
+### 1. Conversational Character Creation Redesign ✅ IN PROGRESS
+- **Objective**: Redesign from rigid state machine to gentle, iterative conversation using Draft Object Agentic Loop
+- **Key insight**: Players should show organic interest (buy-in earned through good DM responses), never forced to declare intent
 
-### 2. Action Resolution System ✅ COMPLETE
-- **File**: `world/action_resolver.py` (~450 lines)
-- **Tests**: 16/16 passing
+### 2. CharacterDraft System ✅ COMPLETE
+- **File**: `world/character_draft.py`
 - **Features**:
-  - Skill checks (ability + proficiency vs DC)
-  - Saving throws (ability + proficiency vs DC)
-  - Contested checks (opposed rolls)
-  - Raw ability checks
-  - Advantage/disadvantage mechanics
-  - Critical success/failure outcomes
-  - Event emission for escalation
+  - CharacterDraft dataclass with validation
+  - CharacterConcept for natural language concepts
+  - Validation safety net against `dnd_data`
+  - Nullification of invalid fields (Python retains authority)
 
-### 3. Documentation ✅ COMPLETE
-- `docs/combat_system_implementation.md` (350 lines)
-- `docs/action_resolver_implementation.md` (351 lines)
-- `COMBAT_SYSTEM_FINAL_REPORT.md`
-- `EXECUTIVE_SUMMARY.md`
-- `ACTION_RESOLVER_COMPLETE.md`
-- `WORLD_SYSTEM_FOUNDATION_COMPLETE.md`
+### 3. Conversational Guide Method ✅ COMPLETE
+- **File**: `world/narrative_system.py` (line 234)
+- **Method**: `guide_character_creation_conversational()`
+- **Approach**: Draft Object Agentic Loop from Unified Spec §17
+- **Flow**: player message → LLM receives (draft + message + valid options) → returns `{updated_draft, dm_response}` → Python validates → only `dm_response` shown
 
-### 4. Analysis Documents ✅ COMPLETE
-- `GAME_SIMULATION_ANALYSIS.md` - Analysis of current state vs goal
-- `PLAY_LOOP_SIMULATION_PLAN.md` - Plan to harden infrastructure through play
+### 4. Design Specification ✅ COMPLETE
+- **File**: `docs/design/CONVERSATIONAL_CHARACTER_CREATION_SPEC.md`
+- **Content**: Complete redesign specification with organic buy-in model
 
-## Test Results
+### 5. Reusable Persona Agent System ✅ COMPLETE
+- **File**: `.scratch/persona_agent_system.py`
+- **Features**:
+  - `PersonaAgent` class with configurable personas
+  - 6 personas: code_monkey, curious_explorer, confused_beginner, concept_driven, hesitant_but_interested, world_interested
+  - `InterestTracker` class tracks player interest (0-100) and adjusts based on DM quality
+  - Organic buy-in progression: curious → interested → engaged → motivated → committed
 
-```
-32 tests passing (16 combat + 16 action resolver)
-============================== 32 passed in 0.09s ==============================
-```
+### 6. DM Grading System ✅ COMPLETE
+- **File**: `.scratch/grade_dm_performance.py`
+- **Purpose**: Measure DM performance on 6 criteria
+- **Baseline results**: DM scored POOR with specific issues:
+  - Tone inappropriate (28.6%)
+  - Didn't guide naturally (57.1%)
+  - Didn't answer questions well (57.1%)
+  - Didn't recognize interest levels (57.1%)
 
-## Git History
+### 7. Improved DM Prompts ✅ COMPLETE
+- **File**: `.scratch/test_improved_dm_responses.py`
+- **Improvements based on grading**:
+  - Answer questions directly (don't deflect)
+  - Use exploratory, conversational tone
+  - Ask natural follow-up questions
+  - Adapt to interest level
+  - Use immersive language (second-person)
+  - Avoid pushy phrases
 
-**Branch**: `feat/combat-system`
-**Recent Commits**:
-1. `6491d48` - Add world system foundation completion summary
-2. `89c40dc` - Add action resolver completion summary
-3. `b102f73` - Add action resolver implementation documentation
-4. `12b12af` - Implement action resolution system for skill checks, saves, and contested checks
-5. `d4d0842` - Add complete implementation summary
-
-## Current State: ~60% Complete
+## Current State: ~80% Complete
 
 ### What Works ✅
-- Character creation with full stats
-- Combat mechanics (initiative, attacks, damage, HP)
-- Action resolution (skill checks, saves)
-- Encounter generation
-- Party management
-- Event emission and tracking
+- CharacterDraft dataclass with validation
+- guide_character_creation_conversational() method
+- DM grading system and baseline measurement
+- Improved DM prompts based on grading feedback
+- Reusable persona agent system
+- Design specification document
 
 ### What's Missing ❌
-- Combat system not wired into AdjudicationEngine
-- Action resolver not wired into AuthoritySystem
-- Equipment not fully integrated into combat
-- Oracle system not implemented (for graded outcomes)
-- Simulation harness not updated to use new systems
+- Real LLM conversations to validate improvements
+- Wire guide_character_creation_conversational() into game flow
+- Clean up and consolidate scratch files
+- Commit work on feat/character-creation-automation branch
 
-## Next Steps: Play Loop Simulation
+## Next Steps: Validation and Integration
 
 ### Goal
-Exercise all systems in realistic play scenarios to find weaknesses and harden infrastructure.
+Validate DM improvements with real LLM conversations and wire into game flow.
 
 ### Approach
-Create a play loop simulator that:
-1. Uses actual game systems (combat, action resolver, characters)
-2. Simulates realistic game scenarios
-3. Exercises event flow and escalation
-4. Finds weaknesses through actual play
-5. Can be re-run quickly to test changes
+1. Run real LLM conversation test to validate improvements
+2. Wire guide_character_creation_conversational() into game flow (replace legacy calls)
+3. Clean up old per-test scratch files, consolidate into reusable persona agent system
+4. Commit work on feat/character-creation-automation branch
+5. Test with real player conversations to ensure organic buy-in works naturally
 
 ### Timeline
-- **Phase 1**: 2-3 hours (build simulator + scenarios)
-- **Phase 2**: 1 hour (analyze weaknesses)
-- **Phase 3**: 1-2 hours (harden infrastructure)
-- **Phase 4**: 30 minutes (re-test)
+- **Phase 1**: 1-2 hours (run real LLM conversations)
+- **Phase 2**: 1 hour (wire into game flow)
+- **Phase 3**: 30 minutes (clean up scratch files)
+- **Phase 4**: 30 minutes (commit work)
 
-**Total**: 4-6 hours
+**Total**: 3-4 hours
 
 ### Deliverables
 1. Play Loop Simulator (`tools/play_loop_simulator.py`)
